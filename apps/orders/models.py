@@ -1,5 +1,5 @@
 from decimal import Decimal
-import random
+import secrets
 from urllib.parse import quote
 from django.db import models
 from apps.catalog.models import ProductVariant
@@ -72,7 +72,7 @@ class Order(models.Model):
     def save(self, *args, **kwargs):
         if not self.code:
             while True:
-                candidate = f'PED-{random.randint(1000, 9999)}'
+                candidate = f'PED-{secrets.token_hex(4).upper()}'
                 if not Order.objects.filter(code=candidate).exists():
                     self.code = candidate
                     break

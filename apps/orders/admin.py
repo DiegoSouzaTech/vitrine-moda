@@ -13,5 +13,5 @@ class OrderAdmin(admin.ModelAdmin):
     list_display = ('code', 'customer_name', 'customer_phone', 'delivery_method', 'payment_method', 'total_amount', 'status', 'created_at')
     list_filter = ('status', 'delivery_method', 'payment_method')
     search_fields = ('code', 'customer_name', 'customer_phone')
-    readonly_fields = ('code', 'total_amount', 'created_at')
+    readonly_fields = ('code', 'status', 'total_amount', 'created_at')
     inlines = [OrderItemInline]

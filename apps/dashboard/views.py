@@ -4,8 +4,10 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import F, Sum
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from apps.catalog.models import Category, Product, ProductVariant
 from apps.core.models import StoreSettings
@@ -20,7 +22,6 @@ from .forms import (
 
 
 def staff_required(view_func):
-    """Exige usuário autenticado e com permissão de equipe (is_staff)."""
     @wraps(view_func)
     @login_required
     def _wrapped(request, *args, **kwargs):
@@ -41,8 +42,14 @@ def dashboard_login(request):
         user = authenticate(request, username=username, password=password)
         if user is not None and user.is_staff:
             login(request, user)
-            next_url = request.GET.get('next') or 'dashboard:index'
-            return redirect(next_url)
+            raw_next = request.POST.get('next') or request.GET.get('next')
+            if raw_next and url_has_allowed_host_and_scheme(
+                raw_next,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
+                return redirect(raw_next)
+            return redirect('dashboard:index')
         messages.error(request, 'Usuário ou senha inválidos.')
 
     return render(request, 'dashboard/login.html')
@@ -104,45 +111,42 @@ def order_change_status(request, order_id):
 
     with transaction.atomic():
         order = get_object_or_404(
-            Order.objects.select_for_update().prefetch_related('items__variant'),
+            Order.objects.prefetch_related('items__variant'),
             id=order_id,
         )
 
+        # Bloqueia reativação de pedido já cancelado para manter integridade do estoque
+        if order.status == 'CANCELED':
+            messages.error(request, f'Pedido #{order.code} já foi cancelado e não pode ser alterado.')
+            return redirect('dashboard:order_list')
+
         if order.status == new_status:
-            return redirect(request.META.get('HTTP_REFERER') or 'dashboard:order_list')
+            return redirect('dashboard:order_list')
 
-        # Se cancelar um pedido que estava Pendente ou Confirmado, devolve o estoque
         if new_status == 'CANCELED' and order.status in ('PENDING', 'CONFIRMED'):
-            for item in order.items.all():
-                if item.variant:
-                    variant = ProductVariant.objects.select_for_update().get(pk=item.variant.pk)
-                    variant.stock_qty += item.quantity
-                    variant.save(update_fields=['stock_qty'])
-            order.status = 'CANCELED'
-            order.save(update_fields=['status', 'updated_at'])
-            messages.warning(request, f'Pedido #{order.code} cancelado e estoque estornado.')
+            updated_rows = Order.objects.filter(
+                pk=order.pk,
+                status__in=('PENDING', 'CONFIRMED'),
+            ).update(status='CANCELED')
 
-        # Se confirmar uma venda que estava Pendente (estoque já foi reservado na criação)
+            if updated_rows == 1:
+                for item in order.items.all():
+                    if item.variant_id:
+                        ProductVariant.objects.filter(pk=item.variant_id).update(
+                            stock_qty=F('stock_qty') + item.quantity
+                        )
+                messages.warning(request, f'Pedido #{order.code} cancelado e estoque estornado.')
+
         elif new_status == 'CONFIRMED' and order.status == 'PENDING':
-            order.status = 'CONFIRMED'
-            order.save(update_fields=['status', 'updated_at'])
-            messages.success(request, f'Venda #{order.code} confirmada!')
+            updated_rows = Order.objects.filter(
+                pk=order.pk,
+                status='PENDING',
+            ).update(status='CONFIRMED')
 
-        # Caso reative um pedido que havia sido cancelado, abate novamente se houver saldo
-        elif new_status == 'CONFIRMED' and order.status == 'CANCELED':
-            for item in order.items.all():
-                if item.variant:
-                    variant = ProductVariant.objects.select_for_update().get(pk=item.variant.pk)
-                    if variant.stock_qty < item.quantity:
-                        messages.error(request, f'Sem estoque suficiente para reativar #{order.code}.')
-                        return redirect(request.META.get('HTTP_REFERER') or 'dashboard:order_list')
-                    variant.stock_qty -= item.quantity
-                    variant.save(update_fields=['stock_qty'])
-            order.status = 'CONFIRMED'
-            order.save(update_fields=['status', 'updated_at'])
-            messages.success(request, f'Venda #{order.code} reativada e confirmada!')
+            if updated_rows == 1:
+                messages.success(request, f'Venda #{order.code} confirmada!')
 
-    return redirect(request.META.get('HTTP_REFERER') or 'dashboard:order_list')
+    return redirect('dashboard:order_list')
 
 
 @staff_required

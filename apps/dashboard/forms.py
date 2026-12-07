@@ -44,6 +44,13 @@ class ProductVariantForm(forms.ModelForm):
 
 
 class ProductImageForm(forms.ModelForm):
+    order = forms.IntegerField(
+        required=False,
+        initial=0,
+        min_value=0,
+        widget=forms.NumberInput(attrs={'min': '0', 'class': 'w-20 h-9 px-2.5 rounded-lg bg-white border border-hairline text-xs outline-none'}),
+    )
+
     class Meta:
         model = ProductImage
         fields = ['image', 'color_tag', 'is_cover', 'order']
@@ -51,8 +58,10 @@ class ProductImageForm(forms.ModelForm):
             'image': forms.ClearableFileInput(attrs={'class': 'text-xs text-muted file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-subtle file:text-ink hover:file:bg-neutral-200'}),
             'color_tag': forms.TextInput(attrs={'placeholder': 'Cor (opcional)', 'class': SMALL_INPUT_CLASS}),
             'is_cover': forms.CheckboxInput(attrs={'class': 'w-4 h-4 rounded border-hairline text-ink'}),
-            'order': forms.NumberInput(attrs={'min': '0', 'class': SMALL_INPUT_CLASS}),
         }
+
+    def clean_order(self):
+        return self.cleaned_data.get('order') or 0
 
 
 ProductVariantFormSet = inlineformset_factory(

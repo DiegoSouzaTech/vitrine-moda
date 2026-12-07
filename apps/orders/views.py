@@ -1,7 +1,10 @@
 from decimal import Decimal
 from django.contrib import messages
 from django.db import transaction
+from django.db.models import F
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from apps.catalog.models import ProductVariant
 from apps.core.models import StoreSettings
@@ -10,9 +13,23 @@ from .forms import CheckoutForm
 from .models import Order, OrderItem
 
 
+def _safe_redirect_url(request, raw_url, fallback='/'):
+    if raw_url and url_has_allowed_host_and_scheme(
+        raw_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return raw_url
+    return fallback
+
+
 @require_POST
 def cart_add(request):
-    variant_id = request.POST.get('variant_id')
+    try:
+        variant_id = int(request.POST.get('variant_id'))
+    except (TypeError, ValueError):
+        raise Http404('Variante inválida.')
+
     try:
         quantity = int(request.POST.get('quantity', 1))
     except (TypeError, ValueError):
@@ -31,8 +48,8 @@ def cart_add(request):
     else:
         messages.error(request, msg)
 
-    next_url = request.POST.get('next') or request.META.get('HTTP_REFERER') or '/'
-    return redirect(next_url)
+    raw_next = request.POST.get('next') or request.META.get('HTTP_REFERER')
+    return redirect(_safe_redirect_url(request, raw_next, fallback='/'))
 
 
 @require_POST
@@ -53,39 +70,31 @@ def cart_update(request, variant_id):
         cart.remove(variant_id)
 
     request.session['open_cart_drawer'] = True
-    next_url = request.POST.get('next') or request.META.get('HTTP_REFERER') or '/'
-    return redirect(next_url)
+    raw_next = request.POST.get('next') or request.META.get('HTTP_REFERER')
+    return redirect(_safe_redirect_url(request, raw_next, fallback='/'))
 
 
 def checkout(request):
     cart = Cart(request)
+    raw_session_items = dict(cart.cart)
     items = cart.get_detailed_items()
 
     if not items:
         messages.warning(request, 'Sua sacola está vazia. Escolha uma peça antes de finalizar.')
         return redirect('core:home')
 
+    # Avisa se algum item teve quantidade reduzida por queda de estoque
+    if any(
+        raw_session_items.get(str(i['variant'].id), {}).get('quantity', 0) != i['quantity']
+        for i in items
+    ):
+        messages.warning(request, 'Alguns itens da sua sacola foram ajustados conforme o estoque atual.')
+
     if request.method == 'POST':
         form = CheckoutForm(request.POST)
         if form.is_valid():
             try:
                 with transaction.atomic():
-                    # Bloqueia linhas das variantes para evitar corrida de estoque
-                    variant_ids = [item['variant'].id for item in items]
-                    locked_variants = {
-                        v.id: v
-                        for v in ProductVariant.objects.select_for_update()
-                        .select_related('product')
-                        .filter(id__in=variant_ids)
-                    }
-
-                    for item in items:
-                        v = locked_variants.get(item['variant'].id)
-                        if not v or v.stock_qty < item['quantity']:
-                            raise ValueError(
-                                f'Estoque insuficiente para {item["product"].name} ({item["variant"].color_name} - {item["variant"].size}).'
-                            )
-
                     order = form.save(commit=False)
                     order.status = 'PENDING'
                     order.total_amount = Decimal('0.00')
@@ -93,25 +102,37 @@ def checkout(request):
 
                     total = Decimal('0.00')
                     for item in items:
-                        v = locked_variants[item['variant'].id]
-                        unit_price = v.product.current_price
+                        qty = item['quantity']
+                        variant = item['variant']
+
+                        # Baixa atômica no banco (funciona tanto em SQLite quanto PostgreSQL)
+                        updated = ProductVariant.objects.filter(
+                            pk=variant.pk,
+                            stock_qty__gte=qty,
+                        ).update(stock_qty=F('stock_qty') - qty)
+
+                        if updated != 1:
+                            raise ValueError(
+                                f'Estoque insuficiente para {item["product"].name} ({variant.color_name} - {variant.size}).'
+                            )
+
+                        unit_price = variant.product.current_price
                         OrderItem.objects.create(
                             order=order,
-                            variant=v,
-                            product_name_snapshot=v.product.name,
-                            variant_description_snapshot=f'{v.color_name} · Tam. {v.size} ({v.sku})',
+                            variant=variant,
+                            product_name_snapshot=variant.product.name,
+                            variant_description_snapshot=f'{variant.color_name} · Tam. {variant.size} ({variant.sku})',
                             unit_price=unit_price,
-                            quantity=item['quantity'],
+                            quantity=qty,
                         )
-                        # Reserva imediatamente o estoque
-                        v.stock_qty -= item['quantity']
-                        v.save(update_fields=['stock_qty'])
-                        total += unit_price * item['quantity']
+                        total += unit_price * qty
 
                     order.total_amount = total
                     order.save(update_fields=['total_amount'])
 
                 cart.clear()
+                recent = request.session.get('my_orders', [])
+                request.session['my_orders'] = (recent + [order.code])[-5:]
                 return redirect('orders:order_success', code=order.code)
 
             except ValueError as exc:
@@ -127,6 +148,9 @@ def checkout(request):
 
 
 def order_success(request, code):
+    if code not in request.session.get('my_orders', []):
+        raise Http404('Pedido não encontrado nesta sessão.')
+
     order = get_object_or_404(
         Order.objects.prefetch_related('items'),
         code=code,

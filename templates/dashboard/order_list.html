@@ -37,7 +37,7 @@
             </div>
 
             <div class="flex items-center gap-2">
-                {% if order.status != 'CONFIRMED' %}
+                {% if order.status == 'PENDING' %}
                 <form method="post" action="{% url 'dashboard:order_change_status' order.id %}">
                     {% csrf_token %}
                     <input type="hidden" name="status" value="CONFIRMED">

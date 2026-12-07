@@ -1,10 +1,14 @@
 from io import BytesIO
 import os
+import re
 import uuid
-from PIL import Image
+from PIL import Image, ImageOps
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import models
 from django.utils.text import slugify
+
+HEX_COLOR_RE = re.compile(r'^#[0-9A-Fa-f]{6}$')
 
 
 class Category(models.Model):
@@ -59,6 +63,16 @@ class Product(models.Model):
     def __str__(self):
         return self.name
 
+    def clean(self):
+        super().clean()
+        if self.price is not None and self.price <= 0:
+            raise ValidationError({'price': 'O preço deve ser maior que zero.'})
+        if self.promotional_price is not None:
+            if self.promotional_price <= 0:
+                raise ValidationError({'promotional_price': 'O preço promocional deve ser maior que zero.'})
+            if self.price is not None and self.promotional_price >= self.price:
+                raise ValidationError({'promotional_price': 'O preço promocional deve ser menor que o preço original.'})
+
     def save(self, *args, **kwargs):
         if not self.slug:
             base_slug = slugify(self.name)
@@ -82,8 +96,11 @@ class Product(models.Model):
 
     @property
     def cover_image(self):
-        cover = self.images.filter(is_cover=True).first()
-        return cover or self.images.first()
+        imgs = list(self.images.all())
+        for img in imgs:
+            if img.is_cover:
+                return img
+        return imgs[0] if imgs else None
 
     @property
     def total_stock(self):
@@ -96,10 +113,11 @@ class Product(models.Model):
 
     @property
     def available_colors(self):
-        """Retorna lista única de dicionários {'name': ..., 'hex': ...} com estoque > 0."""
         seen = set()
         colors = []
-        for variant in self.variants.filter(stock_qty__gt=0):
+        for variant in self.variants.all():
+            if variant.stock_qty <= 0:
+                continue
             key = (variant.color_name.strip().lower(), variant.color_hex.upper())
             if key not in seen:
                 seen.add(key)
@@ -111,11 +129,8 @@ class Product(models.Model):
 
     @property
     def available_sizes(self):
-        """Retorna tamanhos disponíveis na ordem lógica de vestuário."""
         size_order = {'PP': 1, 'P': 2, 'M': 3, 'G': 4, 'GG': 5, 'XG': 6, 'U': 7}
-        sizes = set(
-            self.variants.filter(stock_qty__gt=0).values_list('size', flat=True)
-        )
+        sizes = {v.size for v in self.variants.all() if v.stock_qty > 0}
         return sorted(sizes, key=lambda s: (size_order.get(s, 99), s))
 
 
@@ -145,25 +160,21 @@ class ProductImage(models.Model):
         return f'Imagem de {self.product.name}'
 
     def save(self, *args, **kwargs):
-        # Converte e redimensiona automaticamente para WebP antes de salvar
-        if self.image and not str(self.image.name).lower().endswith('.webp'):
-            img = Image.open(self.image)
-            if img.mode in ('RGBA', 'P'):
-                img = img.convert('RGB')
+        if self.color_tag:
+            self.color_tag = self.color_tag.strip().title()
 
-            max_width = 1200
-            if img.width > max_width:
-                ratio = max_width / float(img.width)
-                new_height = int(float(img.height) * ratio)
-                img = img.resize((max_width, new_height), Image.Resampling.LANCZOS)
+        if self.image and not self.image._committed:
+            img = ImageOps.exif_transpose(Image.open(self.image))
+            has_alpha = getattr(img, 'has_transparency_data', img.mode in ('RGBA', 'LA'))
+            img = img.convert('RGBA' if has_alpha else 'RGB')
+            img.thumbnail((1200, img.height), Image.Resampling.LANCZOS)
 
             buffer = BytesIO()
-            img.save(buffer, format='WEBP', quality=85, optimize=True)
-            buffer.seek(0)
+            img.save(buffer, format='WEBP', quality=85)
 
             base_name = os.path.splitext(os.path.basename(self.image.name))[0]
-            new_filename = f'{slugify(base_name) or "peca"}-{uuid.uuid4().hex[:6]}.webp'
-            self.image.save(new_filename, ContentFile(buffer.read()), save=False)
+            filename = f'{slugify(base_name) or "peca"}-{uuid.uuid4().hex[:6]}.webp'
+            self.image.save(filename, ContentFile(buffer.getvalue()), save=False)
 
         super().save(*args, **kwargs)
 
@@ -216,7 +227,14 @@ class ProductVariant(models.Model):
     def __str__(self):
         return f'{self.product.name} — {self.color_name} ({self.size}) [{self.stock_qty} un.]'
 
+    def clean(self):
+        super().clean()
+        if self.color_hex and not HEX_COLOR_RE.match(self.color_hex.strip()):
+            raise ValidationError({'color_hex': 'Informe uma cor HEX válida (ex: #111111).'})
+
     def save(self, *args, **kwargs):
+        self.color_name = (self.color_name or 'Preto').strip().title()
+        self.color_hex = (self.color_hex or '#111111').strip().upper()
         if not self.sku:
             prefix = slugify(self.product.name)[:6].upper() or 'PROD'
             color_code = slugify(self.color_name)[:3].upper() or 'COR'
