@@ -1,0 +1,67 @@
+{% extends "dashboard/base_dashboard.html" %}
+
+{% block title %}Identidade & WhatsApp — Painel{% endblock %}
+
+{% block content %}
+<div>
+    <h1 class="font-display font-bold text-2xl tracking-tight text-ink">Identidade & White-Label</h1>
+    <p class="text-sm text-muted">Personalize o nome da loja, cor principal, WhatsApp e regras de entrega.</p>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="bg-white border border-hairline rounded-xl p-5 sm:p-6 space-y-5 max-w-3xl">
+    {% csrf_token %}
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+            <label class="block text-xs font-semibold mb-1.5">Nome da Loja *</label>
+            {{ form.store_name }}
+        </div>
+        <div>
+            <label class="block text-xs font-semibold mb-1.5">Cor Principal da Marca</label>
+            {{ form.primary_color }}
+        </div>
+    </div>
+
+    <div>
+        <label class="block text-xs font-semibold mb-1.5">Slogan / Descrição Curta</label>
+        {{ form.tagline }}
+    </div>
+
+    <div>
+        <label class="block text-xs font-semibold mb-1.5">Logo da Loja (Opcional)</label>
+        {{ form.logo }}
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+            <label class="block text-xs font-semibold mb-1.5">WhatsApp (55 + DDD + Número) *</label>
+            {{ form.whatsapp_number }}
+        </div>
+        <div>
+            <label class="block text-xs font-semibold mb-1.5">Instagram (sem @)</label>
+            {{ form.instagram_handle }}
+        </div>
+    </div>
+
+    <div>
+        <label class="block text-xs font-semibold mb-1.5">Horário de Atendimento</label>
+        {{ form.business_hours }}
+    </div>
+
+    <div>
+        <label class="block text-xs font-semibold mb-1.5">Endereço para Retirada</label>
+        {{ form.pickup_address }}
+    </div>
+
+    <div>
+        <label class="block text-xs font-semibold mb-1.5">Informações de Entrega</label>
+        {{ form.delivery_info }}
+    </div>
+
+    <div class="pt-2">
+        <button type="submit" class="h-11 px-6 rounded-lg bg-ink text-white text-xs font-semibold hover:opacity-90">
+            Salvar Configurações
+        </button>
+    </div>
+</form>
+{% endblock %}

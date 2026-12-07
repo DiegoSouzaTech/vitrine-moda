@@ -1,0 +1,79 @@
+{% extends "dashboard/base_dashboard.html" %}
+
+{% block title %}Produtos & Estoque — Painel{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+        <h1 class="font-display font-bold text-2xl tracking-tight text-ink">Produtos & Estoque</h1>
+        <p class="text-sm text-muted">Gerencie peças, preços, fotos e grades de tamanho.</p>
+    </div>
+    <a href="{% url 'dashboard:product_create' %}"
+       class="inline-flex items-center justify-center h-10 px-4 rounded-lg bg-ink text-white text-xs font-semibold hover:opacity-90">
+        + Cadastrar Nova Peça
+    </a>
+</div>
+
+<div class="bg-white border border-hairline rounded-xl overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="border-b border-hairline text-[11px] font-semibold uppercase tracking-wider text-muted bg-canvas">
+                    <th class="py-3 px-4">Peça</th>
+                    <th class="py-3 px-4">Categoria</th>
+                    <th class="py-3 px-4">Preço</th>
+                    <th class="py-3 px-4">Estoque Total</th>
+                    <th class="py-3 px-4">Status</th>
+                    <th class="py-3 px-4 text-right">Ações</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-hairline text-sm">
+                {% for product in products %}
+                <tr class="hover:bg-canvas/50">
+                    <td class="py-3 px-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-12 rounded-md bg-subtle overflow-hidden shrink-0">
+                                {% if product.cover_image %}
+                                    <img src="{{ product.cover_image.image.url }}" alt="" class="w-full h-full object-cover">
+                                {% endif %}
+                            </div>
+                            <span class="font-medium text-ink">{{ product.name }}</span>
+                        </div>
+                    </td>
+                    <td class="py-3 px-4 text-xs text-muted">{{ product.category.name }}</td>
+                    <td class="py-3 px-4 font-semibold tabular-nums">R$ {{ product.current_price|floatformat:2 }}</td>
+                    <td class="py-3 px-4 tabular-nums">
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold {% if product.total_stock == 0 %}bg-red-100 text-red-700{% elif product.is_low_stock %}bg-amber-100 text-amber-800{% else %}bg-subtle text-ink{% endif %}">
+                            {{ product.total_stock }} un.
+                        </span>
+                    </td>
+                    <td class="py-3 px-4 text-xs">
+                        {% if product.is_active %}
+                            <span class="text-green-700 font-medium">Ativo</span>
+                        {% else %}
+                            <span class="text-muted">Oculto</span>
+                        {% endif %}
+                    </td>
+                    <td class="py-3 px-4 text-right space-x-2">
+                        <a href="{% url 'dashboard:product_edit' product.id %}" class="inline-flex items-center h-8 px-3 rounded-lg border border-hairline text-xs font-medium hover:bg-subtle">
+                            Editar
+                        </a>
+                        <form method="post" action="{% url 'dashboard:product_delete' product.id %}" class="inline"
+                              onsubmit="return confirm('Excluir permanentemente {{ product.name }}?');">
+                            {% csrf_token %}
+                            <button type="submit" class="inline-flex items-center h-8 px-3 rounded-lg text-xs font-medium text-red-600 hover:bg-red-50">
+                                Excluir
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="py-10 text-center text-sm text-muted">Nenhuma peça cadastrada ainda.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

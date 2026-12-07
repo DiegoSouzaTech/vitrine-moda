@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Painel — {{ store.store_name }}{% endblock %}</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        sans: ['"Inter"', 'sans-serif'],
+                    },
+                    colors: {
+                        canvas: '#F8F8F7',
+                        surface: '#FFFFFF',
+                        subtle: '#F1F1EF',
+                        ink: '#111111',
+                        muted: '#5C5C5C',
+                        hairline: '#E5E5E3',
+                        brand: '{{ store.primary_color|default:"#111111" }}',
+                    }
+                }
+            }
+        }
+    </script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>[x-cloak] { display: none !important; }</style>
+</head>
+<body x-data="{ sidebarOpen: false }" class="bg-canvas text-ink font-sans antialiased min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Topbar Mobile -->
+    <header class="lg:hidden sticky top-0 z-30 bg-white border-b border-hairline h-14 px-4 flex items-center justify-between">
+        <button @click="sidebarOpen = !sidebarOpen" class="p-2 rounded-lg text-ink hover:bg-subtle">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/>
+            </svg>
+        </button>
+        <span class="font-display font-bold text-sm">Painel · {{ store.store_name }}</span>
+        <a href="{% url 'core:home' %}" target="_blank" class="text-xs font-medium text-muted hover:text-ink">Ver Loja ↗</a>
+    </header>
+
+    <!-- Backdrop Mobile -->
+    <div x-show="sidebarOpen" x-cloak @click="sidebarOpen = false" class="fixed inset-0 bg-black/30 z-30 lg:hidden"></div>
+
+    <!-- Sidebar -->
+    <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
+           class="fixed lg:sticky top-0 left-0 z-40 w-64 h-screen bg-white border-r border-hairline flex flex-col justify-between transition-transform duration-200">
+        <div>
+            <div class="h-16 px-5 border-b border-hairline flex items-center justify-between">
+                <div>
+                    <span class="font-display font-bold text-base tracking-tight text-ink block">{{ store.store_name }}</span>
+                    <span class="text-[11px] text-muted">Gestão da Loja</span>
+                </div>
+                <a href="{% url 'core:home' %}" target="_blank" title="Abrir vitrine"
+                   class="text-xs px-2.5 py-1 rounded-md bg-subtle text-ink font-medium hover:bg-neutral-200">
+                    Vitrine ↗
+                </a>
+            </div>
+
+            <nav class="p-3 space-y-1 text-sm">
+                <a href="{% url 'dashboard:index' %}"
+                   class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg font-medium transition {% if request.resolver_match.url_name == 'index' %}bg-ink text-white{% else %}text-muted hover:text-ink hover:bg-subtle{% endif %}">
+                    Visão Geral
+                </a>
+                <a href="{% url 'dashboard:order_list' %}"
+                   class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg font-medium transition {% if 'order' in request.resolver_match.url_name %}bg-ink text-white{% else %}text-muted hover:text-ink hover:bg-subtle{% endif %}">
+                    Pedidos WhatsApp
+                </a>
+                <a href="{% url 'dashboard:product_list' %}"
+                   class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg font-medium transition {% if 'product' in request.resolver_match.url_name %}bg-ink text-white{% else %}text-muted hover:text-ink hover:bg-subtle{% endif %}">
+                    Produtos & Estoque
+                </a>
+                <a href="{% url 'dashboard:category_list' %}"
+                   class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg font-medium transition {% if 'category' in request.resolver_match.url_name %}bg-ink text-white{% else %}text-muted hover:text-ink hover:bg-subtle{% endif %}">
+                    Categorias
+                </a>
+                <a href="{% url 'dashboard:store_settings' %}"
+                   class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg font-medium transition {% if request.resolver_match.url_name == 'store_settings' %}bg-ink text-white{% else %}text-muted hover:text-ink hover:bg-subtle{% endif %}">
+                    Identidade & WhatsApp
+                </a>
+            </nav>
+        </div>
+
+        <div class="p-4 border-t border-hairline">
+            <div class="flex items-center justify-between text-xs text-muted mb-2.5">
+                <span>Logado como <strong class="text-ink">{{ request.user.username }}</strong></span>
+            </div>
+            <form method="post" action="{% url 'dashboard:logout' %}">
+                {% csrf_token %}
+                <button type="submit" class="w-full h-9 rounded-lg border border-hairline text-xs font-medium text-muted hover:text-red-600 hover:border-red-200 transition">
+                    Sair do Painel
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
+        {% if messages %}
+        <div class="space-y-2">
+            {% for message in messages %}
+            <div class="p-3.5 rounded-lg border text-sm
+                {% if message.tags == 'error' %}bg-red-50 border-red-200 text-red-800
+                {% elif message.tags == 'warning' %}bg-amber-50 border-amber-200 text-amber-800
+                {% elif message.tags == 'success' %}bg-green-50 border-green-200 text-green-800
+                {% else %}bg-white border-hairline text-ink{% endif %}">
+                {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

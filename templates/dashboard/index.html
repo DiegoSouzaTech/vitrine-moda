@@ -1,0 +1,105 @@
+{% extends "dashboard/base_dashboard.html" %}
+
+{% block title %}Visão Geral — Painel{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+        <h1 class="font-display font-bold text-2xl tracking-tight text-ink">Visão Geral</h1>
+        <p class="text-sm text-muted">Acompanhe reservas do WhatsApp e o status do seu estoque.</p>
+    </div>
+    <a href="{% url 'dashboard:product_create' %}"
+       class="inline-flex items-center justify-center h-10 px-4 rounded-lg bg-ink text-white text-xs font-semibold hover:opacity-90 transition">
+        + Nova Peça
+    </a>
+</div>
+
+<!-- Cards de KPI -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+    <div class="bg-white border border-hairline rounded-xl p-4 sm:p-5 space-y-1">
+        <p class="text-xs font-medium text-muted">Aguardando WhatsApp</p>
+        <p class="font-display font-bold text-2xl text-amber-600 tabular-nums">{{ pending_count }}</p>
+    </div>
+    <div class="bg-white border border-hairline rounded-xl p-4 sm:p-5 space-y-1">
+        <p class="text-xs font-medium text-muted">Vendas Confirmadas</p>
+        <p class="font-display font-bold text-2xl text-ink tabular-nums">{{ confirmed_count }}</p>
+    </div>
+    <div class="bg-white border border-hairline rounded-xl p-4 sm:p-5 space-y-1">
+        <p class="text-xs font-medium text-muted">Receita Confirmada</p>
+        <p class="font-display font-bold text-2xl text-green-700 tabular-nums">R$ {{ confirmed_revenue|floatformat:2 }}</p>
+    </div>
+    <div class="bg-white border border-hairline rounded-xl p-4 sm:p-5 space-y-1">
+        <p class="text-xs font-medium text-muted">Peças Ativas</p>
+        <p class="font-display font-bold text-2xl text-ink tabular-nums">{{ active_products_count }}</p>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Pedidos Pendentes Recentes (7 colunas) -->
+    <div class="lg:col-span-7 bg-white border border-hairline rounded-xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-hairline flex items-center justify-between">
+            <h2 class="font-display font-bold text-base">Pedidos Pendentes</h2>
+            <a href="{% url 'dashboard:order_list' %}" class="text-xs font-medium text-ink underline">Ver todos</a>
+        </div>
+        <div class="divide-y divide-hairline">
+            {% for order in pending_orders %}
+            <div class="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-display font-bold text-sm">#{{ order.code }}</span>
+                        <span class="text-xs text-muted">· {{ order.customer_name }}</span>
+                    </div>
+                    <p class="text-xs text-muted mt-0.5">
+                        {{ order.items.count }} item(ns) · <strong class="text-ink tabular-nums">R$ {{ order.total_amount|floatformat:2 }}</strong> · {{ order.get_payment_method_display }}
+                    </p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <form method="post" action="{% url 'dashboard:order_change_status' order.id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="status" value="CONFIRMED">
+                        <button type="submit" class="h-8 px-3 rounded-lg bg-green-600 hover:bg-green-700 text-white text-xs font-semibold">
+                            Confirmar
+                        </button>
+                    </form>
+                    <form method="post" action="{% url 'dashboard:order_change_status' order.id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="status" value="CANCELED">
+                        <button type="submit" class="h-8 px-3 rounded-lg border border-hairline text-xs font-medium text-red-600 hover:bg-red-50">
+                            Cancelar
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% empty %}
+            <div class="p-8 text-center text-sm text-muted">
+                Nenhum pedido pendente no momento.
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Alerta de Estoque Baixo (5 colunas) -->
+    <div class="lg:col-span-5 bg-white border border-hairline rounded-xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-hairline">
+            <h2 class="font-display font-bold text-base">Reposição Urgente (&le; 2 un.)</h2>
+        </div>
+        <div class="divide-y divide-hairline">
+            {% for v in low_stock_variants %}
+            <div class="px-5 py-3 flex items-center justify-between text-xs">
+                <div>
+                    <p class="font-medium text-ink">{{ v.product.name }}</p>
+                    <p class="text-muted">{{ v.color_name }} · Tam. {{ v.size }}</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full font-semibold tabular-nums {% if v.stock_qty == 0 %}bg-red-100 text-red-700{% else %}bg-amber-100 text-amber-800{% endif %}">
+                    {{ v.stock_qty }} un.
+                </span>
+            </div>
+            {% empty %}
+            <div class="p-8 text-center text-sm text-muted">
+                Estoque saudável em todas as grades!
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

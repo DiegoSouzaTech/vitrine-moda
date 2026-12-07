@@ -1,0 +1,153 @@
+{% extends "dashboard/base_dashboard.html" %}
+
+{% block title %}{% if is_edit %}Editar Peça{% else %}Nova Peça{% endif %} — Painel{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between">
+    <div>
+        <a href="{% url 'dashboard:product_list' %}" class="text-xs text-muted hover:text-ink">← Voltar para produtos</a>
+        <h1 class="font-display font-bold text-2xl tracking-tight text-ink mt-1">
+            {% if is_edit %}Editar: {{ product.name }}{% else %}Cadastrar Nova Peça{% endif %}
+        </h1>
+    </div>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="space-y-6">
+    {% csrf_token %}
+
+    <!-- Bloco 1: Dados Principais -->
+    <div class="bg-white border border-hairline rounded-xl p-5 sm:p-6 space-y-4">
+        <h2 class="font-display font-bold text-base border-b border-hairline pb-3">Informações da Peça</h2>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-xs font-semibold mb-1.5">Nome da Peça *</label>
+                {{ form.name }}
+                {% if form.name.errors %}<p class="text-xs text-red-600 mt-1">{{ form.name.errors.0 }}</p>{% endif %}
+            </div>
+            <div>
+                <label class="block text-xs font-semibold mb-1.5">Categoria *</label>
+                {{ form.category }}
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-xs font-semibold mb-1.5">Preço Original (R$) *</label>
+                {{ form.price }}
+                {% if form.price.errors %}<p class="text-xs text-red-600 mt-1">{{ form.price.errors.0 }}</p>{% endif %}
+            </div>
+            <div>
+                <label class="block text-xs font-semibold mb-1.5">Preço Promocional (R$)</label>
+                {{ form.promotional_price }}
+                {% if form.promotional_price.errors %}<p class="text-xs text-red-600 mt-1">{{ form.promotional_price.errors.0 }}</p>{% endif %}
+            </div>
+        </div>
+
+        <div>
+            <label class="block text-xs font-semibold mb-1.5">Descrição / Tecido / Medidas</label>
+            {{ form.description }}
+        </div>
+
+        <div class="flex items-center gap-6 pt-1">
+            <label class="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+                {{ form.is_active }} <span>Visível na vitrine</span>
+            </label>
+            <label class="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+                {{ form.is_featured }} <span>Marcar como destaque</span>
+            </label>
+        </div>
+    </div>
+
+    <!-- Bloco 2: Grade de Variantes (Cor + Tamanho + Estoque) -->
+    <div class="bg-white border border-hairline rounded-xl p-5 sm:p-6 space-y-4">
+        <div>
+            <h2 class="font-display font-bold text-base">Grade de Cores e Tamanhos</h2>
+            <p class="text-xs text-muted">Cadastre cada variação com sua cor, tamanho e saldo em estoque.</p>
+        </div>
+
+        {{ variant_formset.management_form }}
+        {% if variant_formset.non_form_errors %}
+            <p class="text-xs text-red-600">{{ variant_formset.non_form_errors.0 }}</p>
+        {% endif %}
+
+        <div class="space-y-3">
+            {% for vform in variant_formset %}
+            <div class="p-3 rounded-lg bg-canvas border border-hairline grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end">
+                {{ vform.id }}
+                <div class="col-span-2 sm:col-span-4">
+                    <label class="block text-[11px] font-medium text-muted mb-1">Nome da Cor</label>
+                    {{ vform.color_name }}
+                </div>
+                <div class="col-span-1 sm:col-span-2">
+                    <label class="block text-[11px] font-medium text-muted mb-1">Cor HEX</label>
+                    {{ vform.color_hex }}
+                </div>
+                <div class="col-span-1 sm:col-span-2">
+                    <label class="block text-[11px] font-medium text-muted mb-1">Tamanho</label>
+                    {{ vform.size }}
+                </div>
+                <div class="col-span-1 sm:col-span-2">
+                    <label class="block text-[11px] font-medium text-muted mb-1">Estoque</label>
+                    {{ vform.stock_qty }}
+                </div>
+                <div class="col-span-1 sm:col-span-2 flex items-center justify-end h-10">
+                    {% if vform.instance.pk %}
+                    <label class="inline-flex items-center gap-1.5 text-xs text-red-600 cursor-pointer">
+                        {{ vform.DELETE }} <span>Remover</span>
+                    </label>
+                    {% endif %}
+                </div>
+                {% if vform.errors %}
+                <div class="col-span-full text-xs text-red-600">{{ vform.errors }}</div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Bloco 3: Fotos do Produto (Auto-convertidas para WebP) -->
+    <div class="bg-white border border-hairline rounded-xl p-5 sm:p-6 space-y-4">
+        <div>
+            <h2 class="font-display font-bold text-base">Fotos da Peça</h2>
+            <p class="text-xs text-muted">As imagens são redimensionadas e otimizadas automaticamente para WebP.</p>
+        </div>
+
+        {{ image_formset.management_form }}
+        <div class="space-y-3">
+            {% for iform in image_formset %}
+            <div class="p-3 rounded-lg bg-canvas border border-hairline grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                {{ iform.id }}
+                <div class="sm:col-span-5">
+                    {{ iform.image }}
+                </div>
+                <div class="sm:col-span-3">
+                    {{ iform.color_tag }}
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer">
+                        {{ iform.is_cover }} <span>Capa</span>
+                    </label>
+                </div>
+                <div class="sm:col-span-2 flex items-center justify-end">
+                    {% if iform.instance.pk %}
+                    <label class="inline-flex items-center gap-1.5 text-xs text-red-600 cursor-pointer">
+                        {{ iform.DELETE }} <span>Excluir</span>
+                    </label>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="flex items-center justify-end gap-3">
+        <a href="{% url 'dashboard:product_list' %}" class="h-11 px-5 rounded-lg border border-hairline bg-white text-xs font-medium inline-flex items-center">
+            Cancelar
+        </a>
+        <button type="submit" class="h-11 px-6 rounded-lg bg-ink text-white text-xs font-semibold hover:opacity-90">
+            Salvar Peça
+        </button>
+    </div>
+</form>
+{% endblock %}

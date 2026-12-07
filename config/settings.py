@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     'apps.core',
     'apps.catalog',
     'apps.orders',
+    'apps.dashboard',
 ]
 
 MIDDLEWARE = [
@@ -83,5 +84,9 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+LOGIN_URL = 'dashboard:login'
+LOGIN_REDIRECT_URL = 'dashboard:index'
+LOGOUT_REDIRECT_URL = 'dashboard:login'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

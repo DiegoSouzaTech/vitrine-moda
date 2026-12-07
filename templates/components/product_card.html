@@ -1,0 +1,81 @@
+<article class="group bg-white border border-hairline rounded-xl overflow-hidden hover:shadow-md hover:border-neutral-300 transition-all duration-200 flex flex-col">
+    <!-- Imagem Vertical 3:4 -->
+    <a href="{% url 'catalog:product_detail' product.slug %}" class="relative block aspect-[3/4] bg-subtle overflow-hidden">
+        {% if product.cover_image %}
+            <img src="{{ product.cover_image.image.url }}"
+                 alt="{{ product.name }}"
+                 loading="lazy"
+                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out">
+        {% else %}
+            <div class="w-full h-full flex items-center justify-center text-xs text-muted">
+                Sem foto
+            </div>
+        {% endif %}
+
+        <!-- Badge Único de Destaque/Escassez -->
+        <div class="absolute top-2.5 left-2.5 flex flex-col gap-1.5">
+            {% if product.total_stock == 0 %}
+                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-red-100 text-red-700">
+                    Esgotado
+                </span>
+            {% elif product.has_discount %}
+                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-ink text-white">
+                    Oferta
+                </span>
+            {% elif product.is_low_stock %}
+                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
+                    Últimas unidades
+                </span>
+            {% endif %}
+        </div>
+    </a>
+
+    <!-- Corpo do Card -->
+    <div class="p-3.5 flex-1 flex flex-col justify-between gap-2">
+        <div class="space-y-1.5">
+            <!-- Swatches de Cores Disponíveis -->
+            {% if product.available_colors %}
+            <div class="flex items-center gap-1.5 pt-0.5" title="Cores disponíveis">
+                {% for color in product.available_colors %}
+                    <span class="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"
+                          style="background-color: {{ color.hex }};"
+                          title="{{ color.name }}"></span>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <!-- Categoria + Nome -->
+            <p class="text-[11px] font-medium uppercase tracking-wider text-muted">
+                {{ product.category.name }}
+            </p>
+            <h3 class="font-sans text-sm font-medium text-ink leading-snug line-clamp-1">
+                <a href="{% url 'catalog:product_detail' product.slug %}" class="hover:underline">
+                    {{ product.name }}
+                </a>
+            </h3>
+        </div>
+
+        <div class="pt-1 space-y-1.5">
+            <!-- Preço -->
+            <div class="flex items-baseline gap-2 tabular-nums">
+                <span class="font-display font-bold text-base text-ink">
+                    R$ {{ product.current_price|floatformat:2 }}
+                </span>
+                {% if product.has_discount %}
+                    <span class="text-xs text-muted line-through">
+                        R$ {{ product.price|floatformat:2 }}
+                    </span>
+                {% endif %}
+            </div>
+
+            <!-- Resumo de Tamanhos em Estoque -->
+            {% if product.available_sizes %}
+                <p class="text-[11px] text-muted truncate">
+                    Disp.: <span class="text-ink font-medium">{{ product.available_sizes|join:" · " }}</span>
+                </p>
+            {% else %}
+                <p class="text-[11px] text-red-600 font-medium">Indisponível no momento</p>
+            {% endif %}
+        </div>
+    </div>
+</article>

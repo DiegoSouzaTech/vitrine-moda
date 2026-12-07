@@ -1,0 +1,50 @@
+{% extends "dashboard/base_dashboard.html" %}
+
+{% block title %}Categorias — Painel{% endblock %}
+
+{% block content %}
+<div>
+    <h1 class="font-display font-bold text-2xl tracking-tight text-ink">Categorias</h1>
+    <p class="text-sm text-muted">Organize as seções da sua vitrine.</p>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-5 bg-white border border-hairline rounded-xl p-5 h-fit">
+        <h2 class="font-display font-bold text-base mb-4">Nova Categoria</h2>
+        <form method="post" class="space-y-3">
+            {% csrf_token %}
+            <div>
+                <label class="block text-xs font-semibold mb-1">Nome *</label>
+                {{ form.name }}
+            </div>
+            <div>
+                <label class="block text-xs font-semibold mb-1">Ordem de Exibição</label>
+                {{ form.display_order }}
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs font-medium pt-1">
+                {{ form.is_active }} <span>Categoria ativa</span>
+            </label>
+            <button type="submit" class="w-full h-10 rounded-lg bg-ink text-white text-xs font-semibold mt-2">
+                Adicionar Categoria
+            </button>
+        </form>
+    </div>
+
+    <div class="lg:col-span-7 bg-white border border-hairline rounded-xl divide-y divide-hairline">
+        {% for cat in categories %}
+        <div class="p-4 flex items-center justify-between text-sm">
+            <div>
+                <p class="font-medium text-ink">{{ cat.name }}</p>
+                <p class="text-xs text-muted">Ordem: {{ cat.display_order }} · {% if cat.is_active %}Ativa{% else %}Inativa{% endif %}</p>
+            </div>
+            <form method="post" action="{% url 'dashboard:category_delete' cat.id %}">
+                {% csrf_token %}
+                <button type="submit" class="text-xs font-medium text-red-600 hover:underline">Excluir</button>
+            </form>
+        </div>
+        {% empty %}
+        <div class="p-8 text-center text-sm text-muted">Nenhuma categoria cadastrada.</div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

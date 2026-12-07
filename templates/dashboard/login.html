@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acesso ao Painel — {{ store.store_name }}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { display: ['"Plus Jakarta Sans"', 'sans-serif'], sans: ['"Inter"', 'sans-serif'] },
+                    colors: { canvas: '#F8F8F7', ink: '#111111', muted: '#5C5C5C', hairline: '#E5E5E3' }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-canvas text-ink font-sans antialiased min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white border border-hairline rounded-xl p-6 sm:p-8 space-y-6">
+        <div class="space-y-1 text-center">
+            <h1 class="font-display font-bold text-xl tracking-tight">{{ store.store_name }}</h1>
+            <p class="text-xs text-muted">Entre com suas credenciais para gerenciar a loja</p>
+        </div>
+
+        {% if messages %}
+            {% for message in messages %}
+            <div class="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 text-center">
+                {{ message }}
+            </div>
+            {% endfor %}
+        {% endif %}
+
+        <form method="post" class="space-y-4">
+            {% csrf_token %}
+            <div>
+                <label class="block text-xs font-semibold mb-1.5">Usuário</label>
+                <input type="text" name="username" required autofocus
+                       class="w-full h-11 px-3.5 rounded-lg border border-hairline focus:border-ink text-sm outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold mb-1.5">Senha</label>
+                <input type="password" name="password" required
+                       class="w-full h-11 px-3.5 rounded-lg border border-hairline focus:border-ink text-sm outline-none">
+            </div>
+            <button type="submit" class="w-full h-11 rounded-lg bg-ink text-white text-sm font-semibold hover:opacity-90 transition">
+                Entrar no Painel
+            </button>
+        </form>
+
+        <div class="text-center">
+            <a href="{% url 'core:home' %}" class="text-xs text-muted hover:text-ink">← Voltar para a vitrine</a>
+        </div>
+    </div>
+</body>
+</html>
