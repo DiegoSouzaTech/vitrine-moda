@@ -76,23 +76,26 @@ def cart_update(request, variant_id):
 
 def checkout(request):
     cart = Cart(request)
-    raw_session_items = dict(cart.cart)
+    before = {vid: data['quantity'] for vid, data in cart.cart.items()}
     items = cart.get_detailed_items()
+    changed = before != {str(i['variant'].id): i['quantity'] for i in items}
 
     if not items:
-        messages.warning(request, 'Sua sacola está vazia. Escolha uma peça antes de finalizar.')
+        if changed:
+            messages.warning(request, 'Os itens da sua sacola esgotaram enquanto você navegava.')
+        else:
+            messages.warning(request, 'Sua sacola está vazia. Escolha uma peça antes de finalizar.')
         return redirect('core:home')
 
-    # Avisa se algum item teve quantidade reduzida por queda de estoque
-    if any(
-        raw_session_items.get(str(i['variant'].id), {}).get('quantity', 0) != i['quantity']
-        for i in items
-    ):
-        messages.warning(request, 'Alguns itens da sua sacola foram ajustados conforme o estoque atual.')
+    if changed:
+        messages.warning(
+            request,
+            'A quantidade de um ou mais itens foi ajustada conforme o estoque atual. Revise antes de confirmar.',
+        )
 
     if request.method == 'POST':
         form = CheckoutForm(request.POST)
-        if form.is_valid():
+        if form.is_valid() and not changed:
             try:
                 with transaction.atomic():
                     order = form.save(commit=False)
@@ -105,7 +108,6 @@ def checkout(request):
                         qty = item['quantity']
                         variant = item['variant']
 
-                        # Baixa atômica no banco (funciona tanto em SQLite quanto PostgreSQL)
                         updated = ProductVariant.objects.filter(
                             pk=variant.pk,
                             stock_qty__gte=qty,

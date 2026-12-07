@@ -10,6 +10,13 @@ from apps.core.models import StoreSettings
 from apps.orders.models import Order
 
 
+def _make_test_image(name='peca.jpg', color='#222222'):
+    raw_img = Image.new('RGB', (800, 1000), color=color)
+    buf = BytesIO()
+    raw_img.save(buf, format='JPEG')
+    return SimpleUploadedFile(name, buf.getvalue(), content_type='image/jpeg')
+
+
 class VitrineModaFlowTests(TestCase):
     def setUp(self):
         self.store, _ = StoreSettings.objects.get_or_create(
@@ -50,19 +57,36 @@ class VitrineModaFlowTests(TestCase):
         self.assertEqual(StoreSettings.objects.count(), 1)
 
     def test_product_image_auto_converts_to_webp(self):
-        raw_img = Image.new('RGB', (1600, 2000), color='#222222')
-        buf = BytesIO()
-        raw_img.save(buf, format='JPEG')
-        uploaded = SimpleUploadedFile('foto_celular.jpg', buf.getvalue(), content_type='image/jpeg')
-
+        uploaded = _make_test_image('foto_celular.jpg')
         p_img = ProductImage.objects.create(product=self.product, image=uploaded, is_cover=True)
         self.assertTrue(p_img.image.name.endswith('.webp'))
 
-    def test_home_query_count_is_bounded(self):
-        # Garante ausência de N+1 queries na home
+    def test_home_query_count_scales_without_n_plus_1(self):
+        # Cria vários produtos com imagens e variantes para provar ausência de N+1
+        for idx in range(5):
+            prod = Product.objects.create(
+                category=self.category,
+                name=f'Peça Extra {idx}',
+                price=Decimal('120.00'),
+                is_active=True,
+            )
+            ProductImage.objects.create(
+                product=prod,
+                image=_make_test_image(f'extra_{idx}.jpg'),
+                is_cover=True,
+            )
+            ProductVariant.objects.create(
+                product=prod,
+                color_name='Branco',
+                color_hex='#FFFFFF',
+                size='M',
+                stock_qty=4,
+            )
+
         with self.assertNumQueries(6):
             res = self.client.get(reverse('core:home'))
         self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'Peça Extra 4')
 
     def test_catalog_size_filter_only_shows_in_stock_variants(self):
         res_m = self.client.get(reverse('core:home'), {'tamanho': 'M'})
@@ -81,6 +105,24 @@ class VitrineModaFlowTests(TestCase):
         )
         self.assertRedirects(res_redirect, '/', fetch_redirect_response=False)
 
+    def test_checkout_warns_and_blocks_submit_if_stock_dropped(self):
+        # Cliente coloca 3 unidades na sacola
+        self.client.post(reverse('orders:cart_add'), {'variant_id': self.variant_m.id, 'quantity': 3})
+
+        # Estoque cai para 1 antes de o cliente finalizar o formulário
+        self.variant_m.stock_qty = 1
+        self.variant_m.save(update_fields=['stock_qty'])
+
+        res = self.client.post(reverse('orders:checkout'), {
+            'customer_name': 'Cliente Teste',
+            'customer_phone': '81999990000',
+            'delivery_method': 'PICKUP',
+            'payment_method': 'PIX',
+        })
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(Order.objects.count(), 0)
+        self.assertContains(res, 'ajustados conforme o estoque atual')
+
     def test_order_success_is_isolated_to_creator_session(self):
         self.client.post(reverse('orders:cart_add'), {'variant_id': self.variant_m.id, 'quantity': 1})
         self.client.post(reverse('orders:checkout'), {
@@ -91,11 +133,9 @@ class VitrineModaFlowTests(TestCase):
         })
         order = Order.objects.get()
 
-        # Sessão criadora acessa normalmente
         ok_res = self.client.get(reverse('orders:order_success', kwargs={'code': order.code}))
         self.assertEqual(ok_res.status_code, 200)
 
-        # Outra sessão anônima recebe 404 (sem vazamento de dados)
         other_client = Client()
         forbidden_res = other_client.get(reverse('orders:order_success', kwargs={'code': order.code}))
         self.assertEqual(forbidden_res.status_code, 404)
@@ -120,13 +160,14 @@ class VitrineModaFlowTests(TestCase):
         self.variant_m.refresh_from_db()
         self.assertEqual(self.variant_m.stock_qty, 3)
 
-    def test_dashboard_product_create_without_and_with_image(self):
+    def test_dashboard_product_create_without_and_with_image_and_duplicate_color_case(self):
         staff = User.objects.create_user(username='lojista', password='123', is_staff=True)
         self.client.force_login(staff)
 
-        payload = {
+        # 1. Cadastro sem foto (enviando images-0-order como o navegador)
+        payload_no_img = {
             'category': self.category.id,
-            'name': 'Calça Cargo Teste',
+            'name': 'Calça Cargo Sem Foto',
             'description': 'Sarja',
             'price': '199.90',
             'is_active': 'on',
@@ -142,7 +183,47 @@ class VitrineModaFlowTests(TestCase):
             'images-INITIAL_FORMS': '0',
             'images-MIN_NUM_FORMS': '0',
             'images-MAX_NUM_FORMS': '1000',
+            'images-0-order': '0',
         }
-        res = self.client.post(reverse('dashboard:product_create'), payload)
-        self.assertRedirects(res, reverse('dashboard:product_list'))
-        self.assertTrue(Product.objects.filter(name='Calça Cargo Teste').exists())
+        res_no_img = self.client.post(reverse('dashboard:product_create'), payload_no_img)
+        self.assertRedirects(res_no_img, reverse('dashboard:product_list'))
+        self.assertTrue(Product.objects.filter(name='Calça Cargo Sem Foto').exists())
+
+        # 2. Cadastro com foto e variação duplicada ("Preto" vs "preto") bloqueada limpa (sem 500)
+        payload_with_img = {
+            'category': self.category.id,
+            'name': 'Jaqueta Jeans Com Foto',
+            'description': 'Denim',
+            'price': '249.90',
+            'is_active': 'on',
+            'variants-TOTAL_FORMS': '2',
+            'variants-INITIAL_FORMS': '0',
+            'variants-MIN_NUM_FORMS': '0',
+            'variants-MAX_NUM_FORMS': '1000',
+            'variants-0-color_name': 'Preto',
+            'variants-0-color_hex': '#111111',
+            'variants-0-size': 'M',
+            'variants-0-stock_qty': '2',
+            'variants-1-color_name': 'preto',
+            'variants-1-color_hex': '#111111',
+            'variants-1-size': 'M',
+            'variants-1-stock_qty': '3',
+            'images-TOTAL_FORMS': '1',
+            'images-INITIAL_FORMS': '0',
+            'images-MIN_NUM_FORMS': '0',
+            'images-MAX_NUM_FORMS': '1000',
+            'images-0-image': _make_test_image('jaqueta.jpg'),
+            'images-0-is_cover': 'on',
+            'images-0-order': '0',
+        }
+        res_dup = self.client.post(reverse('dashboard:product_create'), payload_with_img)
+        self.assertEqual(res_dup.status_code, 200)
+        self.assertFalse(Product.objects.filter(name='Jaqueta Jeans Com Foto').exists())
+
+        # Corrige segunda variante para "Azul" e salva com foto WebP
+        payload_with_img['variants-1-color_name'] = 'Azul'
+        payload_with_img['images-0-image'] = _make_test_image('jaqueta_ok.jpg')
+        res_ok = self.client.post(reverse('dashboard:product_create'), payload_with_img)
+        self.assertRedirects(res_ok, reverse('dashboard:product_list'))
+        created = Product.objects.get(name='Jaqueta Jeans Com Foto')
+        self.assertTrue(created.images.first().image.name.endswith('.webp'))

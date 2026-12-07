@@ -42,6 +42,9 @@ class ProductVariantForm(forms.ModelForm):
             'stock_qty': forms.NumberInput(attrs={'min': '0', 'class': SMALL_INPUT_CLASS}),
         }
 
+    def clean_color_name(self):
+        return self.cleaned_data['color_name'].strip().title()
+
 
 class ProductImageForm(forms.ModelForm):
     order = forms.IntegerField(
