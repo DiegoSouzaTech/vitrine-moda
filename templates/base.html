@@ -6,12 +6,10 @@
     <title>{% block title %}{{ store.store_name }}{% endblock %}</title>
     <meta name="description" content="{{ store.tagline }}">
 
-    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
 
-    <!-- Tailwind CSS CDN com Design Tokens -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -35,7 +33,6 @@
         }
     </script>
 
-    <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 
     <style>
@@ -43,14 +40,30 @@
     </style>
     {% block extra_head %}{% endblock %}
 </head>
-<body class="bg-canvas text-ink font-sans antialiased flex flex-col min-h-screen selection:bg-ink selection:text-white">
+<body x-data="{ cartOpen: {{ open_cart_drawer|yesno:'true,false' }} }"
+      class="bg-canvas text-ink font-sans antialiased flex flex-col min-h-screen selection:bg-ink selection:text-white">
 
     {% include "components/navbar.html" %}
+
+    <!-- Mensagens de Alerta -->
+    {% if messages %}
+    <div class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4 space-y-2">
+        {% for message in messages %}
+        <div class="p-3.5 rounded-lg border text-sm flex items-center justify-between
+            {% if message.tags == 'error' %}bg-red-50 border-red-200 text-red-800
+            {% elif message.tags == 'warning' %}bg-amber-50 border-amber-200 text-amber-800
+            {% else %}bg-white border-hairline text-ink{% endif %}">
+            <span>{{ message }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
 
     <main class="flex-1">
         {% block content %}{% endblock %}
     </main>
 
+    {% include "components/cart_drawer.html" %}
     {% include "components/footer.html" %}
 
     {% block extra_scripts %}{% endblock %}

@@ -1,0 +1,114 @@
+<!-- Drawer Lateral da Sacola -->
+<div x-show="cartOpen" x-cloak class="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true">
+    <!-- Backdrop escuro -->
+    <div x-show="cartOpen"
+         x-transition:enter="transition-opacity ease-out duration-200"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="transition-opacity ease-in duration-150"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         @click="cartOpen = false"
+         class="fixed inset-0 bg-black/40 backdrop-blur-[1px]"></div>
+
+    <div class="fixed inset-y-0 right-0 max-w-full flex pl-10">
+        <div x-show="cartOpen"
+             x-transition:enter="transform transition ease-out duration-250"
+             x-transition:enter-start="translate-x-full"
+             x-transition:enter-end="translate-x-0"
+             x-transition:leave="transform transition ease-in duration-200"
+             x-transition:leave-start="translate-x-0"
+             x-transition:leave-end="translate-x-full"
+             class="w-screen max-w-md bg-white shadow-xl flex flex-col justify-between">
+
+            <!-- Cabeçalho da Sacola -->
+            <div class="px-5 py-4 border-b border-hairline flex items-center justify-between">
+                <div>
+                    <h2 class="font-display font-bold text-lg text-ink">Sua Sacola</h2>
+                    <p class="text-xs text-muted">{{ cart_count }} {% if cart_count == 1 %}item selecionado{% else %}itens selecionados{% endif %}</p>
+                </div>
+                <button type="button" @click="cartOpen = false"
+                        class="w-9 h-9 rounded-lg flex items-center justify-center text-muted hover:text-ink hover:bg-subtle transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Lista de Itens -->
+            <div class="flex-1 overflow-y-auto px-5 py-4 divide-y divide-hairline">
+                {% if cart_items %}
+                    {% for item in cart_items %}
+                    <div class="py-4 first:pt-0 flex gap-3.5">
+                        <div class="w-16 h-20 rounded-lg bg-subtle border border-hairline overflow-hidden shrink-0">
+                            {% if item.product.cover_image %}
+                                <img src="{{ item.product.cover_image.image.url }}" alt="{{ item.product.name }}" class="w-full h-full object-cover">
+                            {% endif %}
+                        </div>
+
+                        <div class="flex-1 min-w-0 flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-start justify-between gap-2">
+                                    <h3 class="text-sm font-medium text-ink truncate">{{ item.product.name }}</h3>
+                                    <form method="post" action="{% url 'orders:cart_update' item.variant.id %}">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="remove">
+                                        <button type="submit" class="text-xs text-muted hover:text-red-600 transition">Remover</button>
+                                    </form>
+                                </div>
+                                <p class="text-xs text-muted mt-0.5">
+                                    {{ item.variant.color_name }} · Tam. <strong class="text-ink">{{ item.variant.size }}</strong>
+                                </p>
+                            </div>
+
+                            <div class="flex items-center justify-between pt-2">
+                                <!-- Controle de Quantidade -->
+                                <div class="inline-flex items-center border border-hairline rounded-lg bg-canvas">
+                                    <form method="post" action="{% url 'orders:cart_update' item.variant.id %}">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="decrease">
+                                        <button type="submit" class="w-7 h-7 flex items-center justify-center text-ink hover:bg-subtle rounded-l-lg text-sm">−</button>
+                                    </form>
+                                    <span class="px-2.5 text-xs font-semibold tabular-nums">{{ item.quantity }}</span>
+                                    <form method="post" action="{% url 'orders:cart_update' item.variant.id %}">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="increase">
+                                        <button type="submit" class="w-7 h-7 flex items-center justify-center text-ink hover:bg-subtle rounded-r-lg text-sm">+</button>
+                                    </form>
+                                </div>
+
+                                <span class="font-display font-bold text-sm text-ink tabular-nums">
+                                    R$ {{ item.subtotal|floatformat:2 }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="h-full flex flex-col items-center justify-center text-center py-12 space-y-3">
+                        <p class="font-display font-semibold text-base text-ink">Sua sacola está vazia</p>
+                        <p class="text-xs text-muted max-w-xs">Explore o catálogo, escolha sua cor e tamanho e adicione peças aqui.</p>
+                        <button type="button" @click="cartOpen = false"
+                                class="h-10 px-5 rounded-lg bg-brand text-white text-xs font-medium">
+                            Continuar Explorando
+                        </button>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Rodapé da Sacola -->
+            {% if cart_items %}
+            <div class="p-5 border-t border-hairline bg-canvas space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm text-muted">Subtotal estimado</span>
+                    <span class="font-display font-bold text-lg text-ink tabular-nums">R$ {{ cart_total|floatformat:2 }}</span>
+                </div>
+                <a href="{% url 'orders:checkout' %}"
+                   class="w-full h-12 rounded-lg bg-green-600 hover:bg-green-700 text-white text-sm font-semibold flex items-center justify-center gap-2 transition">
+                    <span>Continuar para Pedido WhatsApp</span>
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>

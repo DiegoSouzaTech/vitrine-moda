@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+
+{% block title %}{{ product.name }} — {{ store.store_name }}{% endblock %}
+
+{% block content %}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-10"
+         x-data="productSelector({{ variants_json }}, {{ images_json }}, '{{ store.clean_whatsapp }}', '{{ product.name|escapejs }}')">
+
+    <nav class="flex items-center gap-2 text-xs text-muted mb-6">
+        <a href="{% url 'core:home' %}" class="hover:text-ink transition">Início</a>
+        <span>/</span>
+        <a href="{% url 'core:home' %}?categoria={{ product.category.slug }}#catalogo" class="hover:text-ink transition">
+            {{ product.category.name }}
+        </a>
+        <span>/</span>
+        <span class="text-ink font-medium truncate">{{ product.name }}</span>
+    </nav>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
+        <div class="lg:col-span-7 space-y-3">
+            <div class="aspect-[3/4] max-h-[680px] w-full bg-white border border-hairline rounded-xl overflow-hidden">
+                <template x-if="activeImageUrl">
+                    <img :src="activeImageUrl" alt="{{ product.name }}" class="w-full h-full object-cover">
+                </template>
+                <template x-if="!activeImageUrl">
+                    <div class="w-full h-full flex items-center justify-center text-sm text-muted">
+                        Sem imagem disponível
+                    </div>
+                </template>
+            </div>
+
+            <div x-show="images.length > 1" x-cloak class="flex items-center gap-2.5 overflow-x-auto pb-1">
+                <template x-for="img in images" :key="img.id">
+                    <button type="button"
+                            @click="activeImageUrl = img.url"
+                            :class="activeImageUrl === img.url ? 'border-ink ring-1 ring-ink' : 'border-hairline opacity-70 hover:opacity-100'"
+                            class="w-16 h-20 rounded-lg border overflow-hidden shrink-0 transition">
+                        <img :src="img.url" alt="" class="w-full h-full object-cover">
+                    </button>
+                </template>
+            </div>
+        </div>
+
+        <div class="lg:col-span-5 flex flex-col justify-between">
+            <div class="space-y-6">
+                <div class="space-y-2 pb-5 border-b border-hairline">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-muted">
+                        {{ product.category.name }}
+                    </span>
+                    <h1 class="font-display font-bold text-2xl sm:text-3xl tracking-tight text-ink">
+                        {{ product.name }}
+                    </h1>
+                    <div class="flex items-baseline gap-3 pt-1 tabular-nums">
+                        <span class="font-display font-bold text-2xl text-ink">
+                            R$ {{ product.current_price|floatformat:2 }}
+                        </span>
+                        {% if product.has_discount %}
+                            <span class="text-sm text-muted line-through">
+                                R$ {{ product.price|floatformat:2 }}
+                            </span>
+                            <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-ink text-white">
+                                Oferta
+                            </span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Seletor de Cores -->
+                <div x-show="uniqueColors.length > 0" class="space-y-3">
+                    <div class="flex items-center justify-between text-sm">
+                        <span class="font-medium text-ink">Cor: <strong x-text="selectedColor" class="font-semibold"></strong></span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <template x-for="color in uniqueColors" :key="color.name">
+                            <button type="button"
+                                    @click="selectColor(color.name)"
+                                    :class="selectedColor === color.name ? 'ring-2 ring-offset-2 ring-ink border-ink' : 'border-black/20 hover:scale-105'"
+                                    class="inline-flex items-center gap-2 h-10 px-3 rounded-lg border bg-white text-xs font-medium text-ink transition">
+                                <span class="w-4 h-4 rounded-full border border-black/20 shrink-0"
+                                      :style="`background-color: ${color.hex}`"></span>
+                                <span x-text="color.name"></span>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Seletor de Tamanhos -->
+                <div x-show="sizesForSelectedColor.length > 0" class="space-y-3">
+                    <div class="flex items-center justify-between text-sm">
+                        <span class="font-medium text-ink">Tamanho</span>
+                        <span x-show="selectedVariant" class="text-xs text-muted tabular-nums">
+                            <template x-if="selectedVariant && selectedVariant.stock_qty > 2">
+                                <span class="text-green-700 font-medium">Em estoque (<span x-text="selectedVariant.stock_qty"></span> un.)</span>
+                            </template>
+                            <template x-if="selectedVariant && selectedVariant.stock_qty > 0 && selectedVariant.stock_qty <= 2">
+                                <span class="text-amber-700 font-semibold">Últimas <span x-text="selectedVariant.stock_qty"></span> unidades!</span>
+                            </template>
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-4 sm:grid-cols-5 gap-2">
+                        <template x-for="variant in sizesForSelectedColor" :key="variant.id">
+                            <button type="button"
+                                    :disabled="variant.stock_qty === 0"
+                                    @click="selectedVariantId = variant.id"
+                                    :class="{
+                                        'border-ink bg-ink text-white font-semibold': selectedVariantId === variant.id && variant.stock_qty > 0,
+                                        'border-hairline bg-white text-ink hover:border-ink': selectedVariantId !== variant.id && variant.stock_qty > 0,
+                                        'border-hairline bg-subtle text-neutral-400 line-through cursor-not-allowed opacity-60': variant.stock_qty === 0
+                                    }"
+                                    class="h-11 rounded-lg border text-xs font-medium transition flex items-center justify-center">
+                                <span x-text="variant.size"></span>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- Formulário Real de Adicionar à Sacola + WhatsApp Direto -->
+                <div class="pt-2 space-y-3">
+                    <template x-if="selectedVariant && selectedVariant.stock_qty > 0">
+                        <div class="space-y-2.5">
+                            <form method="post" action="{% url 'orders:cart_add' %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="variant_id" :value="selectedVariantId">
+                                <input type="hidden" name="quantity" value="1">
+                                <input type="hidden" name="next" value="{{ request.path }}">
+                                <button type="submit"
+                                        class="w-full h-12 rounded-lg bg-brand text-white text-sm font-semibold hover:opacity-90 active:scale-[0.99] transition flex items-center justify-center gap-2">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007z"/>
+                                    </svg>
+                                    <span>Adicionar à Sacola</span>
+                                </button>
+                            </form>
+
+                            <a :href="directWhatsappUrl"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               class="w-full h-11 rounded-lg bg-green-600 hover:bg-green-700 text-white text-sm font-semibold active:scale-[0.99] transition flex items-center justify-center gap-2">
+                                <span>Pedir esta peça no WhatsApp</span>
+                            </a>
+                        </div>
+                    </template>
+
+                    <template x-if="!selectedVariant || selectedVariant.stock_qty === 0">
+                        <div class="p-4 rounded-lg bg-subtle border border-hairline text-center text-sm text-muted">
+                            Selecione uma cor e tamanho disponíveis para continuar.
+                        </div>
+                    </template>
+                </div>
+
+                {% if product.description %}
+                <div class="pt-5 border-t border-hairline space-y-2">
+                    <h2 class="font-display font-semibold text-sm text-ink">Descrição da Peça</h2>
+                    <p class="text-sm text-muted leading-relaxed whitespace-pre-line">{{ product.description }}</p>
+                </div>
+                {% endif %}
+
+                <div class="p-4 rounded-xl bg-white border border-hairline space-y-1.5 text-xs text-muted">
+                    <p><strong class="text-ink font-medium">Entrega:</strong> {{ store.delivery_info }}</p>
+                    <p><strong class="text-ink font-medium">Retirada:</strong> {{ store.pickup_address }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if related_products %}
+    <div class="mt-16 pt-10 border-t border-hairline space-y-6">
+        <h2 class="font-display font-bold text-xl tracking-tight text-ink">Você também pode gostar</h2>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-5">
+            {% for item in related_products %}
+                {% include "components/product_card.html" with product=item %}
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function productSelector(variants, images, whatsappNumber, productName) {
+    return {
+        variants: variants,
+        images: images,
+        selectedColor: '',
+        selectedVariantId: null,
+        activeImageUrl: images.length > 0 ? images[0].url : '',
+
+        init() {
+            if (this.uniqueColors.length > 0) {
+                const firstAvailable = this.variants.find(v => v.stock_qty > 0);
+                const initialColor = firstAvailable ? firstAvailable.color_name : this.uniqueColors[0].name;
+                this.selectColor(initialColor);
+            }
+        },
+
+        get uniqueColors() {
+            const map = new Map();
+            this.variants.forEach(v => {
+                if (!map.has(v.color_name)) {
+                    map.set(v.color_name, { name: v.color_name, hex: v.color_hex });
+                }
+            });
+            return Array.from(map.values());
+        },
+
+        get sizesForSelectedColor() {
+            const order = { 'PP': 1, 'P': 2, 'M': 3, 'G': 4, 'GG': 5, 'XG': 6, 'U': 7 };
+            return this.variants
+                .filter(v => v.color_name === this.selectedColor)
+                .sort((a, b) => (order[a.size] || 99) - (order[b.size] || 99));
+        },
+
+        get selectedVariant() {
+            return this.variants.find(v => v.id === this.selectedVariantId) || null;
+        },
+
+        selectColor(colorName) {
+            this.selectedColor = colorName;
+            const matchedImg = this.images.find(img => img.color_tag === colorName.trim().toLowerCase());
+            if (matchedImg) {
+                this.activeImageUrl = matchedImg.url;
+            }
+            const availableSize = this.sizesForSelectedColor.find(v => v.stock_qty > 0);
+            this.selectedVariantId = availableSize ? availableSize.id : null;
+        },
+
+        get directWhatsappUrl() {
+            if (!this.selectedVariant) return `https://wa.me/${whatsappNumber}`;
+            const text = `Olá! Tenho interesse na peça *${productName}*\n• Cor: ${this.selectedVariant.color_name}\n• Tamanho: ${this.selectedVariant.size}\n• Cód: ${this.selectedVariant.sku}\n\nAinda está disponível?`;
+            return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(text)}`;
+        }
+    }
+}
+</script>
+{% endblock %}

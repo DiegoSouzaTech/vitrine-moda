@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}Pedido #{{ order.code }} Registrado — {{ store.store_name }}{% endblock %}
+
+{% block content %}
+<section class="max-w-xl mx-auto px-4 sm:px-6 py-12 md:py-16">
+    <div class="bg-white border border-hairline rounded-xl p-6 sm:p-8 text-center space-y-5">
+        <div class="w-12 h-12 rounded-full bg-green-100 text-green-700 mx-auto flex items-center justify-center">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/>
+            </svg>
+        </div>
+
+        <div class="space-y-1.5">
+            <span class="inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-subtle text-ink">
+                Pedido #{{ order.code }}
+            </span>
+            <h1 class="font-display font-bold text-2xl text-ink">Peças Reservadas com Sucesso!</h1>
+            <p class="text-sm text-muted">
+                Agora clique no botão abaixo para enviar o resumo do seu pedido ao WhatsApp da <strong>{{ store.store_name }}</strong> e combinar o pagamento.
+            </p>
+        </div>
+
+        <div class="bg-canvas border border-hairline rounded-lg p-4 text-left space-y-2 text-xs">
+            {% for item in order.items.all %}
+            <div class="flex justify-between">
+                <span class="text-ink">{{ item.quantity }}x {{ item.product_name_snapshot }} ({{ item.variant_description_snapshot }})</span>
+                <span class="font-semibold tabular-nums">R$ {{ item.subtotal|floatformat:2 }}</span>
+            </div>
+            {% endfor %}
+            <div class="border-t border-hairline pt-2 flex justify-between text-sm font-bold text-ink">
+                <span>Total</span>
+                <span class="tabular-nums">R$ {{ order.total_amount|floatformat:2 }}</span>
+            </div>
+        </div>
+
+        <div class="space-y-2.5 pt-2">
+            <a href="{{ whatsapp_url }}" target="_blank" rel="noopener noreferrer"
+               class="w-full h-12 rounded-lg bg-green-600 hover:bg-green-700 text-white text-sm font-semibold flex items-center justify-center gap-2 transition">
+                <span>Enviar Pedido no WhatsApp Agora</span>
+            </a>
+            <a href="{% url 'core:home' %}"
+               class="w-full h-10 rounded-lg border border-hairline bg-white text-ink text-xs font-medium flex items-center justify-center hover:bg-subtle transition">
+                Voltar para a Vitrine
+            </a>
+        </div>
+    </div>
+</section>
+{% endblock %}

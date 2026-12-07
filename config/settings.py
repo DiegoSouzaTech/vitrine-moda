@@ -23,6 +23,7 @@ INSTALLED_APPS = [
     # Apps do projeto
     'apps.core',
     'apps.catalog',
+    'apps.orders',
 ]
 
 MIDDLEWARE = [
@@ -49,6 +50,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'apps.core.context_processors.store_settings',
+                'apps.orders.context_processors.cart_context',
             ],
         },
     },
