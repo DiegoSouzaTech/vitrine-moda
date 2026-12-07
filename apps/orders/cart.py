@@ -7,10 +7,7 @@ CART_SESSION_ID = 'vitrine_moda_cart'
 class Cart:
     def __init__(self, request):
         self.session = request.session
-        cart = self.session.get(CART_SESSION_ID)
-        if cart is None:
-            cart = self.session[CART_SESSION_ID] = {}
-        self.cart = cart
+        self.cart = self.session.get(CART_SESSION_ID, {})
 
     def add(self, variant, quantity=1, override_quantity=False):
         variant_id = str(variant.id)
@@ -36,16 +33,20 @@ class Cart:
             self.save()
 
     def clear(self):
-        self.session[CART_SESSION_ID] = {}
+        self.cart = {}
         self.save()
 
     def save(self):
+        self.session[CART_SESSION_ID] = self.cart
         self.session.modified = True
 
     def __len__(self):
         return sum(item['quantity'] for item in self.cart.values())
 
     def get_detailed_items(self):
+        if not self.cart:
+            return []
+
         variant_ids = [int(vid) for vid in self.cart.keys()]
         variants = (
             ProductVariant.objects.filter(id__in=variant_ids, product__is_active=True)

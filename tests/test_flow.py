@@ -3,6 +3,7 @@ from io import BytesIO
 from PIL import Image
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
 from django.urls import reverse
 from apps.catalog.models import Category, Product, ProductImage, ProductVariant
@@ -52,8 +53,8 @@ class VitrineModaFlowTests(TestCase):
 
     def test_store_settings_singleton_and_whatsapp_link(self):
         self.assertEqual(self.store.whatsapp_link, 'https://wa.me/5581988887777')
-        second = StoreSettings.objects.create(store_name='Outra Loja')
-        self.assertEqual(second.pk, 1)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            StoreSettings.objects.create(store_name='Outra Loja')
         self.assertEqual(StoreSettings.objects.count(), 1)
 
     def test_product_image_auto_converts_to_webp(self):
@@ -62,7 +63,6 @@ class VitrineModaFlowTests(TestCase):
         self.assertTrue(p_img.image.name.endswith('.webp'))
 
     def test_home_query_count_scales_without_n_plus_1(self):
-        # Cria vários produtos com imagens e variantes para provar ausência de N+1
         for idx in range(5):
             prod = Product.objects.create(
                 category=self.category,
@@ -106,10 +106,8 @@ class VitrineModaFlowTests(TestCase):
         self.assertRedirects(res_redirect, '/', fetch_redirect_response=False)
 
     def test_checkout_warns_and_blocks_submit_if_stock_dropped(self):
-        # Cliente coloca 3 unidades na sacola
         self.client.post(reverse('orders:cart_add'), {'variant_id': self.variant_m.id, 'quantity': 3})
 
-        # Estoque cai para 1 antes de o cliente finalizar o formulário
         self.variant_m.stock_qty = 1
         self.variant_m.save(update_fields=['stock_qty'])
 
@@ -121,7 +119,7 @@ class VitrineModaFlowTests(TestCase):
         })
         self.assertEqual(res.status_code, 200)
         self.assertEqual(Order.objects.count(), 0)
-        self.assertContains(res, 'ajustados conforme o estoque atual')
+        self.assertContains(res, 'ajustada conforme o estoque atual')
 
     def test_order_success_is_isolated_to_creator_session(self):
         self.client.post(reverse('orders:cart_add'), {'variant_id': self.variant_m.id, 'quantity': 1})
@@ -164,7 +162,6 @@ class VitrineModaFlowTests(TestCase):
         staff = User.objects.create_user(username='lojista', password='123', is_staff=True)
         self.client.force_login(staff)
 
-        # 1. Cadastro sem foto (enviando images-0-order como o navegador)
         payload_no_img = {
             'category': self.category.id,
             'name': 'Calça Cargo Sem Foto',
@@ -189,7 +186,6 @@ class VitrineModaFlowTests(TestCase):
         self.assertRedirects(res_no_img, reverse('dashboard:product_list'))
         self.assertTrue(Product.objects.filter(name='Calça Cargo Sem Foto').exists())
 
-        # 2. Cadastro com foto e variação duplicada ("Preto" vs "preto") bloqueada limpa (sem 500)
         payload_with_img = {
             'category': self.category.id,
             'name': 'Jaqueta Jeans Com Foto',
@@ -220,7 +216,6 @@ class VitrineModaFlowTests(TestCase):
         self.assertEqual(res_dup.status_code, 200)
         self.assertFalse(Product.objects.filter(name='Jaqueta Jeans Com Foto').exists())
 
-        # Corrige segunda variante para "Azul" e salva com foto WebP
         payload_with_img['variants-1-color_name'] = 'Azul'
         payload_with_img['images-0-image'] = _make_test_image('jaqueta_ok.jpg')
         res_ok = self.client.post(reverse('dashboard:product_create'), payload_with_img)
