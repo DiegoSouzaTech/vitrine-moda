@@ -26,7 +26,7 @@ Plataforma web fullstack desenvolvida para lojas de vestuário estruturarem suas
 ## Stack Tecnológica
 
 - **Backend:** Python 3.13, Django 6.x, `django-environ`, `Pillow`
-- **Banco de Dados:** SQLite (desenvolvimento e suíte de testes; preparado para PostgreSQL via `DATABASE_URL`, ainda não testado em ambiente PostgreSQL dedicado)
+- **Banco de Dados:** SQLite (desenvolvimento e suíte de testes; preparado para PostgreSQL via `DATABASE_URL`)
 - **Frontend:** Django Templates, Tailwind CSS, Alpine.js 3.x
 - **Qualidade & CI:** Django `TestCase` + GitHub Actions
 
@@ -65,3 +65,21 @@ python manage.py createsuperuser
 # 7. Inicie o servidor
 python manage.py runserver
 ```
+
+- **Vitrine Pública:** `http://127.0.0.1:8000/`
+- **Painel Administrativo:** `http://127.0.0.1:8000/painel/`
+
+---
+
+## Testes Automatizados
+
+```bash
+python manage.py test -v 2
+```
+
+---
+
+## Limitações Conhecidas
+
+- Pedidos pendentes reservam estoque e ainda não expiram automaticamente.
+- Editar um produto durante uma venda pode
