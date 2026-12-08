@@ -83,3 +83,15 @@ python manage.py test -v 2
 
 - Pedidos pendentes reservam estoque e ainda não expiram automaticamente.
 - Editar um produto durante uma venda pode
+
+---
+
+## Capturas de Tela
+
+|           Vitrine & Filtro por Tamanho           |        Página do Produto (Grade Dinâmica)        |
+| :----------------------------------------------: | :----------------------------------------------: |
+| ![Vitrine](docs/screenshots/vitrine-desktop.png) | ![Produto](docs/screenshots/produto-detalhe.png) |
+
+|          Confirmação & Integração WhatsApp          |      Painel Administrativo (`/painel/`)      |
+| :-------------------------------------------------: | :------------------------------------------: |
+| ![Checkout](docs/screenshots/checkout-whatsapp.png) | ![Painel](docs/screenshots/painel-admin.png) |
