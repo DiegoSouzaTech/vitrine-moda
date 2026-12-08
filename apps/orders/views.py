@@ -1,4 +1,5 @@
 from decimal import Decimal
+from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import F
@@ -157,9 +158,14 @@ def order_success(request, code):
         Order.objects.prefetch_related('items'),
         code=code,
     )
+    if order.status in ('CANCELED', 'EXPIRED'):
+        messages.warning(request, 'Esta reserva não está mais ativa.')
+        return redirect('core:home')
+
     store, _ = StoreSettings.objects.get_or_create(pk=1)
     whatsapp_url = order.build_whatsapp_url(store)
     return render(request, 'orders/order_success.html', {
         'order': order,
         'whatsapp_url': whatsapp_url,
+        'reservation_hours': settings.ORDER_RESERVATION_HOURS,
     })

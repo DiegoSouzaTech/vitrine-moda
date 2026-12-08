@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 from io import BytesIO
 from PIL import Image
@@ -6,9 +7,11 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
 from django.urls import reverse
+from django.utils import timezone
 from apps.catalog.models import Category, Product, ProductImage, ProductVariant
 from apps.core.models import StoreSettings
 from apps.orders.models import Order
+from apps.orders.services import expire_pending_orders
 
 
 def _make_test_image(name='peca.jpg', color='#222222'):
@@ -233,3 +236,21 @@ class VitrineModaFlowTests(TestCase):
         right = {'username': 'lojista', 'password': 'Senha-Forte-123'}
         self.assertEqual(self.client.post(url, right).status_code, 429)
         self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_expired_order_restores_stock_only_once(self):
+        self.client.post(reverse('orders:cart_add'), {'variant_id': self.variant_m.id, 'quantity': 2})
+        self.client.post(reverse('orders:checkout'), {
+            'customer_name': 'Cliente Teste',
+            'customer_phone': '81999990000',
+            'delivery_method': 'PICKUP',
+            'payment_method': 'PIX',
+        })
+        order = Order.objects.get()
+        self.assertEqual(expire_pending_orders(), 0)
+        Order.objects.filter(pk=order.pk).update(created_at=timezone.now() - timedelta(hours=25))
+        self.assertEqual(expire_pending_orders(), 1)
+        self.assertEqual(expire_pending_orders(), 0)
+        order.refresh_from_db()
+        self.variant_m.refresh_from_db()
+        self.assertEqual(order.status, 'EXPIRED')
+        self.assertEqual(self.variant_m.stock_qty, 3)

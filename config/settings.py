@@ -119,3 +119,4 @@ AXES_LOCKOUT_PARAMETERS = ['ip_address']
 AXES_RESET_ON_SUCCESS = True
 AXES_CLIENT_IP_CALLABLE = 'apps.dashboard.security.client_ip'
 AXES_LOCKOUT_TEMPLATE = 'dashboard/lockout.html'
+ORDER_RESERVATION_HOURS = env.int('ORDER_RESERVATION_HOURS', default=24)

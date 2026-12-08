@@ -1,83 +1,121 @@
 {% extends "dashboard/base_dashboard.html" %}
 
-{% block title %}Pedidos WhatsApp — Painel{% endblock %}
+{% block title %}Pedidos — {{ store.store_name }}{% endblock %}
+{% block page_title %}Pedidos{% endblock %}
 
 {% block content %}
-<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-    <div>
-        <h1 class="font-display font-bold text-2xl tracking-tight text-ink">Pedidos WhatsApp</h1>
-        <p class="text-sm text-muted">Confirme vendas fechadas ou cancele para devolver as peças ao estoque.</p>
+<div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+    <div class="flex flex-wrap gap-2">
+        <a href="{% url 'dashboard:order_list' %}"
+           class="px-3.5 py-1.5 rounded-lg text-xs font-medium border transition {% if not status_filter %}bg-slate-900 text-white border-slate-900{% else %}bg-white text-slate-600 border-slate-300 hover:bg-slate-50{% endif %}">
+            Todos
+        </a>
+        <a href="?status=PENDING"
+           class="px-3.5 py-1.5 rounded-lg text-xs font-medium border transition {% if status_filter == 'PENDING' %}bg-amber-600 text-white border-amber-600{% else %}bg-white text-slate-600 border-slate-300 hover:bg-slate-50{% endif %}">
+            Pendentes
+        </a>
+        <a href="?status=CONFIRMED"
+           class="px-3.5 py-1.5 rounded-lg text-xs font-medium border transition {% if status_filter == 'CONFIRMED' %}bg-emerald-600 text-white border-emerald-600{% else %}bg-white text-slate-600 border-slate-300 hover:bg-slate-50{% endif %}">
+            Confirmados
+        </a>
+        <a href="?status=CANCELED"
+           class="px-3.5 py-1.5 rounded-lg text-xs font-medium border transition {% if status_filter == 'CANCELED' %}bg-rose-600 text-white border-rose-600{% else %}bg-white text-slate-600 border-slate-300 hover:bg-slate-50{% endif %}">
+            Cancelados
+        </a>
+        <a href="?status=EXPIRED"
+           class="px-3.5 py-1.5 rounded-lg text-xs font-medium border transition {% if status_filter == 'EXPIRED' %}bg-slate-700 text-white border-slate-700{% else %}bg-white text-slate-600 border-slate-300 hover:bg-slate-50{% endif %}">
+            Expirados
+        </a>
     </div>
-
-    <div class="flex items-center gap-1.5 overflow-x-auto">
-        <a href="{% url 'dashboard:order_list' %}" class="h-9 px-3.5 rounded-lg text-xs font-medium inline-flex items-center {% if not status_filter %}bg-ink text-white{% else %}bg-white border border-hairline text-muted{% endif %}">Todos</a>
-        <a href="?status=PENDING" class="h-9 px-3.5 rounded-lg text-xs font-medium inline-flex items-center {% if status_filter == 'PENDING' %}bg-ink text-white{% else %}bg-white border border-hairline text-muted{% endif %}">Pendentes</a>
-        <a href="?status=CONFIRMED" class="h-9 px-3.5 rounded-lg text-xs font-medium inline-flex items-center {% if status_filter == 'CONFIRMED' %}bg-ink text-white{% else %}bg-white border border-hairline text-muted{% endif %}">Confirmados</a>
-        <a href="?status=CANCELED" class="h-9 px-3.5 rounded-lg text-xs font-medium inline-flex items-center {% if status_filter == 'CANCELED' %}bg-ink text-white{% else %}bg-white border border-hairline text-muted{% endif %}">Cancelados</a>
-    </div>
+    <span class="text-xs text-slate-500">{{ orders|length }} pedido(s)</span>
 </div>
 
-<div class="space-y-3">
+<div class="space-y-4">
     {% for order in orders %}
-    <div class="bg-white border border-hairline rounded-xl p-5 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-hairline">
-            <div class="space-y-0.5">
-                <div class="flex items-center gap-2.5">
-                    <span class="font-display font-bold text-base">#{{ order.code }}</span>
-                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold
-                        {% if order.status == 'PENDING' %}bg-amber-100 text-amber-800
-                        {% elif order.status == 'CONFIRMED' %}bg-green-100 text-green-800
-                        {% else %}bg-red-100 text-red-700{% endif %}">
-                        {{ order.get_status_display }}
-                    </span>
+    <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5">
+        <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-100">
+            <div>
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <span class="font-mono text-sm font-bold text-slate-900">#{{ order.code }}</span>
+                    {% if order.status == 'PENDING' %}
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">Pendente</span>
+                    {% elif order.status == 'CONFIRMED' %}
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">Confirmado</span>
+                    {% elif order.status == 'EXPIRED' %}
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-700">Expirado</span>
+                    {% else %}
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800">Cancelado</span>
+                    {% endif %}
                 </div>
-                <p class="text-xs text-muted">
-                    <strong class="text-ink">{{ order.customer_name }}</strong> · {{ order.customer_phone }} · {{ order.created_at|date:"d/m/Y H:i" }}
+                <p class="text-sm font-medium text-slate-800 mt-1">
+                    {{ order.customer_name }} · <span class="text-slate-500 font-normal">{{ order.customer_phone }}</span>
                 </p>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    {{ order.created_at|date:"d/m/Y H:i" }} · {{ order.get_delivery_method_display }} · {{ order.get_payment_method_display }}
+                </p>
+                {% if order.delivery_address %}
+                <p class="text-xs text-slate-600 mt-1">Endereço: {{ order.delivery_address }}</p>
+                {% endif %}
+                {% if order.notes %}
+                <p class="text-xs text-slate-500 mt-1 italic">Obs: {{ order.notes }}</p>
+                {% endif %}
             </div>
 
+            <div class="text-left sm:text-right">
+                <p class="text-xs text-slate-500">Total estimado</p>
+                <p class="text-lg font-bold text-slate-900">R$ {{ order.total_amount|floatformat:2 }}</p>
+            </div>
+        </div>
+
+        <div class="py-3 space-y-1.5 border-b border-slate-100">
+            {% for item in order.items.all %}
+            <div class="flex items-center justify-between text-xs sm:text-sm">
+                <span class="text-slate-700">
+                    <strong class="font-semibold">{{ item.quantity }}x</strong> {{ item.product_name_snapshot }}
+                    <span class="text-slate-400">({{ item.variant_description_snapshot }})</span>
+                </span>
+                <span class="font-medium text-slate-800">R$ {{ item.subtotal|floatformat:2 }}</span>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="pt-3 flex flex-wrap items-center justify-between gap-2">
+            <a href="https://wa.me/{{ order.customer_phone|cut:' '|cut:'-'|cut:'('|cut:')' }}"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="text-xs font-medium text-emerald-700 hover:underline">
+                Chamar cliente no WhatsApp ↗
+            </a>
+
+            {% if order.status == 'PENDING' or order.status == 'CONFIRMED' %}
             <div class="flex items-center gap-2">
                 {% if order.status == 'PENDING' %}
                 <form method="post" action="{% url 'dashboard:order_change_status' order.id %}">
                     {% csrf_token %}
                     <input type="hidden" name="status" value="CONFIRMED">
-                    <button type="submit" class="h-9 px-3.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-xs font-semibold">
+                    <button type="submit"
+                            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition">
                         Confirmar Venda
                     </button>
                 </form>
                 {% endif %}
-                {% if order.status != 'CANCELED' %}
-                <form method="post" action="{% url 'dashboard:order_change_status' order.id %}">
+
+                <form method="post" action="{% url 'dashboard:order_change_status' order.id %}"
+                      onsubmit="return confirm('Cancelar pedido #{{ order.code }} e estornar o estoque?');">
                     {% csrf_token %}
                     <input type="hidden" name="status" value="CANCELED">
-                    <button type="submit" class="h-9 px-3.5 rounded-lg border border-hairline text-xs font-medium text-red-600 hover:bg-red-50">
+                    <button type="submit"
+                            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition">
                         Cancelar & Estornar
                     </button>
                 </form>
-                {% endif %}
             </div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 text-xs">
-            <div class="md:col-span-7 space-y-1.5">
-                {% for item in order.items.all %}
-                <div class="flex justify-between">
-                    <span><strong>{{ item.quantity }}x</strong> {{ item.product_name_snapshot }} ({{ item.variant_description_snapshot }})</span>
-                    <span class="font-semibold tabular-nums">R$ {{ item.subtotal|floatformat:2 }}</span>
-                </div>
-                {% endfor %}
-            </div>
-            <div class="md:col-span-5 md:border-l md:border-hairline md:pl-4 space-y-1 text-muted">
-                <p><strong class="text-ink">Recebimento:</strong> {{ order.get_delivery_method_display }}</p>
-                {% if order.delivery_address %}<p><strong class="text-ink">Endereço:</strong> {{ order.delivery_address }}</p>{% endif %}
-                <p><strong class="text-ink">Pagamento:</strong> {{ order.get_payment_method_display }}</p>
-                <p class="pt-1 text-sm font-bold text-ink tabular-nums">Total: R$ {{ order.total_amount|floatformat:2 }}</p>
-            </div>
+            {% endif %}
         </div>
     </div>
     {% empty %}
-    <div class="bg-white border border-hairline rounded-xl p-10 text-center text-sm text-muted">
-        Nenhum pedido encontrado para este filtro.
+    <div class="bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+        Nenhum pedido encontrado com esse filtro.
     </div>
     {% endfor %}
 </div>

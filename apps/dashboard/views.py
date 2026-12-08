@@ -4,14 +4,16 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import F, Sum
+from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from apps.catalog.models import Category, Product, ProductVariant
 from apps.core.models import StoreSettings
 from apps.orders.models import Order
+from apps.orders.services import release_order
 from .forms import (
     CategoryForm,
     ProductForm,
@@ -92,7 +94,7 @@ def dashboard_index(request):
 def order_list(request):
     status_filter = request.GET.get('status', '').strip()
     orders = Order.objects.prefetch_related('items').all()
-    if status_filter in ('PENDING', 'CONFIRMED', 'CANCELED'):
+    if status_filter in ('PENDING', 'CONFIRMED', 'CANCELED', 'EXPIRED'):
         orders = orders.filter(status=status_filter)
 
     return render(request, 'dashboard/order_list.html', {
@@ -109,43 +111,20 @@ def order_change_status(request, order_id):
         messages.error(request, 'Ação inválida.')
         return redirect('dashboard:order_list')
 
-    with transaction.atomic():
-        order = get_object_or_404(
-            Order.objects.prefetch_related('items__variant'),
-            id=order_id,
+    order = get_object_or_404(Order, id=order_id)
+    if new_status == 'CANCELED':
+        if release_order(order.pk, 'CANCELED', ['PENDING', 'CONFIRMED']):
+            messages.warning(request, f'Pedido #{order.code} cancelado e estoque estornado.')
+        else:
+            messages.error(request, f'Pedido #{order.code} não pode mais ser cancelado.')
+    else:
+        updated = Order.objects.filter(pk=order.pk, status='PENDING').update(
+            status='CONFIRMED', updated_at=timezone.now()
         )
-
-        # Bloqueia reativação de pedido já cancelado para manter integridade do estoque
-        if order.status == 'CANCELED':
-            messages.error(request, f'Pedido #{order.code} já foi cancelado e não pode ser alterado.')
-            return redirect('dashboard:order_list')
-
-        if order.status == new_status:
-            return redirect('dashboard:order_list')
-
-        if new_status == 'CANCELED' and order.status in ('PENDING', 'CONFIRMED'):
-            updated_rows = Order.objects.filter(
-                pk=order.pk,
-                status__in=('PENDING', 'CONFIRMED'),
-            ).update(status='CANCELED')
-
-            if updated_rows == 1:
-                for item in order.items.all():
-                    if item.variant_id:
-                        ProductVariant.objects.filter(pk=item.variant_id).update(
-                            stock_qty=F('stock_qty') + item.quantity
-                        )
-                messages.warning(request, f'Pedido #{order.code} cancelado e estoque estornado.')
-
-        elif new_status == 'CONFIRMED' and order.status == 'PENDING':
-            updated_rows = Order.objects.filter(
-                pk=order.pk,
-                status='PENDING',
-            ).update(status='CONFIRMED')
-
-            if updated_rows == 1:
-                messages.success(request, f'Venda #{order.code} confirmada!')
-
+        if updated:
+            messages.success(request, f'Venda #{order.code} confirmada!')
+        else:
+            messages.error(request, f'Pedido #{order.code} não está mais pendente.')
     return redirect('dashboard:order_list')
 
 

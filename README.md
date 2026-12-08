@@ -50,7 +50,7 @@ Plataforma web fullstack desenvolvida para lojas de vestuário estruturarem suas
 
 ```bash
 # 1. Clone o repositório e acesse a pasta
-git clone https://github.com/DiegoSouzaTech/vitrine-moda.git
+git clone [https://github.com/DiegoSouzaTech/vitrine-moda.git](https://github.com/DiegoSouzaTech/vitrine-moda.git)
 cd vitrine-moda
 
 # 2. Crie e ative o ambiente virtual
@@ -79,13 +79,3 @@ python manage.py createsuperuser
 # 7. Inicie o servidor
 python manage.py runserver
 ```
-
----
-
-## Limitações Conhecidas
-
-- Pedidos pendentes reservam estoque e ainda não expiram automaticamente.
-- Editar um produto durante uma venda pode regravar o estoque antigo.
-- Telefone, WhatsApp e cor principal não são validados no servidor.
-- O Tailwind é carregado via CDN, indicado apenas para desenvolvimento.
-- As imagens são servidas pelo próprio Django, aceitável apenas na demonstração.
