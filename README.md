@@ -1,3 +1,5 @@
+@'
+
 # Vitrine Moda — Catálogo Digital Transacional White-Label
 
 Plataforma web fullstack desenvolvida para lojas de vestuário estruturarem suas vendas digitais sem a complexidade operacional de um gateway bancário tradicional. O cliente navega pela vitrine responsiva, filtra pelo seu tamanho real em estoque, seleciona cor e numeração e gera um **pré-pedido com reserva atômica de estoque** diretamente conectado ao WhatsApp da loja.
@@ -15,6 +17,18 @@ Plataforma web fullstack desenvolvida para lojas de vestuário estruturarem suas
 
 ---
 
+## Capturas de Tela
+
+|           Vitrine & Filtro por Tamanho           |        Página do Produto (Grade Dinâmica)        |
+| :----------------------------------------------: | :----------------------------------------------: |
+| ![Vitrine](docs/screenshots/vitrine-desktop.png) | ![Produto](docs/screenshots/produto-detalhe.png) |
+
+|          Confirmação & Integração WhatsApp          |      Painel Administrativo (`/painel/`)      |
+| :-------------------------------------------------: | :------------------------------------------: |
+| ![Checkout](docs/screenshots/checkout-whatsapp.png) | ![Painel](docs/screenshots/painel-admin.png) |
+
+---
+
 ## Decisões Técnicas
 
 1. **Baixa Atômica via `F()` Expressions:** Em vez de ler o saldo em Python e subtrair (`variant.stock_qty -= qty`), o checkout executa `ProductVariant.objects.filter(pk=variant.pk, stock_qty__gte=qty).update(stock_qty=F('stock_qty') - qty)` dentro de `transaction.atomic()`, evitando condições de corrida mesmo em bancos sem `SELECT FOR UPDATE` (como SQLite).
@@ -25,8 +39,8 @@ Plataforma web fullstack desenvolvida para lojas de vestuário estruturarem suas
 
 ## Stack Tecnológica
 
-- **Backend:** Python 3.13, Django 6.x, `django-environ`, `Pillow`
-- **Banco de Dados:** SQLite (desenvolvimento e suíte de testes; preparado para PostgreSQL via `DATABASE_URL`)
+- **Backend:** Python 3.13, Django 6.x, `django-environ`, `Pillow`, `WhiteNoise`, `Gunicorn`
+- **Banco de Dados:** SQLite (desenvolvimento e suíte de testes) / PostgreSQL via `DATABASE_URL` (`psycopg[binary]`)
 - **Frontend:** Django Templates, Tailwind CSS, Alpine.js 3.x
 - **Qualidade & CI:** Django `TestCase` + GitHub Actions
 
@@ -65,33 +79,3 @@ python manage.py createsuperuser
 # 7. Inicie o servidor
 python manage.py runserver
 ```
-
-- **Vitrine Pública:** `http://127.0.0.1:8000/`
-- **Painel Administrativo:** `http://127.0.0.1:8000/painel/`
-
----
-
-## Testes Automatizados
-
-```bash
-python manage.py test -v 2
-```
-
----
-
-## Limitações Conhecidas
-
-- Pedidos pendentes reservam estoque e ainda não expiram automaticamente.
-- Editar um produto durante uma venda pode
-
----
-
-## Capturas de Tela
-
-|           Vitrine & Filtro por Tamanho           |        Página do Produto (Grade Dinâmica)        |
-| :----------------------------------------------: | :----------------------------------------------: |
-| ![Vitrine](docs/screenshots/vitrine-desktop.png) | ![Produto](docs/screenshots/produto-detalhe.png) |
-
-|          Confirmação & Integração WhatsApp          |      Painel Administrativo (`/painel/`)      |
-| :-------------------------------------------------: | :------------------------------------------: |
-| ![Checkout](docs/screenshots/checkout-whatsapp.png) | ![Painel](docs/screenshots/painel-admin.png) |
