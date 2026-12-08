@@ -222,3 +222,14 @@ class VitrineModaFlowTests(TestCase):
         self.assertRedirects(res_ok, reverse('dashboard:product_list'))
         created = Product.objects.get(name='Jaqueta Jeans Com Foto')
         self.assertTrue(created.images.first().image.name.endswith('.webp'))
+
+    def test_login_is_locked_after_five_failures(self):
+        User.objects.create_user(username='lojista', password='Senha-Forte-123', is_staff=True)
+        url = reverse('dashboard:login')
+        wrong = {'username': 'lojista', 'password': 'errada'}
+        for _ in range(4):
+            self.assertEqual(self.client.post(url, wrong).status_code, 200)
+        self.assertEqual(self.client.post(url, wrong).status_code, 429)
+        right = {'username': 'lojista', 'password': 'Senha-Forte-123'}
+        self.assertEqual(self.client.post(url, right).status_code, 429)
+        self.assertNotIn('_auth_user_id', self.client.session)
