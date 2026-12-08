@@ -2,6 +2,8 @@
 
 # Vitrine Moda — Catálogo Digital Transacional White-Label
 
+> **Demonstração ao vivo:** [https://vitrine-moda-production.up.railway.app/](https://vitrine-moda-production.up.railway.app/) _(ambiente de demonstração — não informe dados pessoais reais)_
+
 Plataforma web fullstack desenvolvida para lojas de vestuário estruturarem suas vendas digitais sem a complexidade operacional de um gateway bancário tradicional. O cliente navega pela vitrine responsiva, filtra pelo seu tamanho real em estoque, seleciona cor e numeração e gera um **pré-pedido com reserva atômica de estoque** diretamente conectado ao WhatsApp da loja.
 
 ---
@@ -40,9 +42,9 @@ Plataforma web fullstack desenvolvida para lojas de vestuário estruturarem suas
 ## Stack Tecnológica
 
 - **Backend:** Python 3.13, Django 6.x, `django-environ`, `Pillow`, `WhiteNoise`, `Gunicorn`
-- **Banco de Dados:** SQLite (desenvolvimento e suíte de testes) / PostgreSQL via `DATABASE_URL` (`psycopg[binary]`)
+- **Banco de Dados:** PostgreSQL em produção (`psycopg[binary]`) / SQLite em desenvolvimento e CI
 - **Frontend:** Django Templates, Tailwind CSS, Alpine.js 3.x
-- **Qualidade & CI:** Django `TestCase` + GitHub Actions
+- **Deploy & Infraestrutura:** Railway (Gunicorn + PostgreSQL + Volume persistente para mídia) + GitHub Actions CI
 
 ---
 
