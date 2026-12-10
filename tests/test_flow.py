@@ -3,6 +3,7 @@ from decimal import Decimal
 from io import BytesIO
 from PIL import Image
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
@@ -10,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from apps.catalog.models import Category, Product, ProductImage, ProductVariant
 from apps.core.models import StoreSettings
+from apps.core.validators import format_br_phone, normalize_br_phone, validate_hex_color
 from apps.orders.models import Order
 from apps.orders.services import expire_pending_orders
 
@@ -298,3 +300,65 @@ class VitrineModaFlowTests(TestCase):
         self.assertRedirects(res, reverse('dashboard:product_list'))
         self.variant_m.refresh_from_db()
         self.assertEqual(self.variant_m.stock_qty, 8)
+
+    def test_br_phone_and_hex_validators(self):
+        self.assertEqual(normalize_br_phone('+55 (81) 99999-0000'), '81999990000')
+        self.assertEqual(normalize_br_phone('5581999990000'), '81999990000')
+        self.assertEqual(format_br_phone('8133221100'), '(81) 3322-1100')
+        for bad in [
+            '', 'abc', '12345', '(81) 89999-0000', '(01) 99999-0000',
+            '(81) 99999-9999', '(81) 1234-5678',
+        ]:
+            with self.assertRaises(ValidationError, msg=bad):
+                normalize_br_phone(bad)
+        validate_hex_color('#1a2B3c')
+        for bad in ['red', '#12345', '#GGGGGG', '']:
+            with self.assertRaises(ValidationError, msg=bad):
+                validate_hex_color(bad)
+
+    def test_checkout_rejects_invalid_phone_and_formats_valid_one(self):
+        self.client.post(reverse('orders:cart_add'), {'variant_id': self.variant_m.id, 'quantity': 1})
+        data = {
+            'customer_name': 'Cliente Teste',
+            'customer_phone': '123',
+            'delivery_method': 'PICKUP',
+            'payment_method': 'PIX',
+        }
+        res = self.client.post(reverse('orders:checkout'), data)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(Order.objects.count(), 0)
+        data['customer_phone'] = '81999990000'
+        self.client.post(reverse('orders:checkout'), data)
+        self.assertEqual(Order.objects.get().customer_phone, '(81) 99999-0000')
+
+    def test_store_settings_validates_and_adds_ddi(self):
+        self.client.force_login(User.objects.create_user(username='lojista', password='123', is_staff=True))
+        url = reverse('dashboard:store_settings')
+        base = {
+            'store_name': 'Loja Teste',
+            'tagline': '',
+            'whatsapp_number': '(81) 98888-7777',
+            'instagram_handle': 'lojateste',
+            'primary_color': '#112233',
+            'business_hours': '',
+            'pickup_address': '',
+            'delivery_info': '',
+        }
+        self.assertEqual(self.client.post(url, dict(base, primary_color='red')).status_code, 200)
+        self.assertEqual(self.client.post(url, dict(base, whatsapp_number='123')).status_code, 200)
+        self.assertRedirects(self.client.post(url, base), url)
+        self.store.refresh_from_db()
+        self.assertEqual(self.store.whatsapp_number, '5581988887777')
+        self.assertEqual(self.store.primary_color, '#112233')
+
+    def test_variant_hex_is_validated_on_server(self):
+        variant = ProductVariant(
+            product=self.product,
+            color_name='Azul',
+            color_hex='azul',
+            size='P',
+            stock_qty=1,
+        )
+        with self.assertRaises(ValidationError) as ctx:
+            variant.full_clean()
+        self.assertIn('color_hex', ctx.exception.message_dict)

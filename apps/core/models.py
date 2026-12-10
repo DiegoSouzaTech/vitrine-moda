@@ -1,5 +1,7 @@
 import re
+from django.core.exceptions import ValidationError
 from django.db import models
+from .validators import validate_br_phone, validate_hex_color, whatsapp_digits
 
 
 class StoreSettings(models.Model):
@@ -15,7 +17,8 @@ class StoreSettings(models.Model):
         'WhatsApp (DDI + DDD + Número)',
         max_length=20,
         default='5581999999999',
-        help_text='Somente números com DDI e DDD. Ex: 5581999999999',
+        validators=[validate_br_phone],
+        help_text='Ex: (81) 99999-9999. O DDI 55 é adicionado automaticamente.',
     )
     instagram_handle = models.CharField(
         'Instagram (sem @)',
@@ -27,6 +30,7 @@ class StoreSettings(models.Model):
         'Cor Principal (HEX)',
         max_length=7,
         default='#111111',
+        validators=[validate_hex_color],
         help_text='Ex: #111111',
     )
     pickup_address = models.CharField(
@@ -58,6 +62,10 @@ class StoreSettings(models.Model):
     def save(self, *args, **kwargs):
         # Garante que exista apenas uma instância de configuração (Singleton)
         self.pk = 1
+        try:
+            self.whatsapp_number = whatsapp_digits(self.whatsapp_number)
+        except ValidationError:
+            pass
         super().save(*args, **kwargs)
 
     @property
