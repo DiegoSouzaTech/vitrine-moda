@@ -324,11 +324,13 @@ class VitrineModaFlowTests(TestCase):
             'delivery_method': 'PICKUP',
             'payment_method': 'PIX',
         }
-        res = self.client.post(reverse('orders:checkout'), data)
+        res = self.client.post(reverse('orders:checkout'), data, follow=True)
         self.assertEqual(res.status_code, 200)
         self.assertEqual(Order.objects.count(), 0)
+
         data['customer_phone'] = '81999990000'
-        self.client.post(reverse('orders:checkout'), data)
+        res_ok = self.client.post(reverse('orders:checkout'), data, follow=True)
+        self.assertEqual(res_ok.status_code, 200)
         self.assertEqual(Order.objects.get().customer_phone, '(81) 99999-0000')
 
     def test_store_settings_validates_and_adds_ddi(self):
