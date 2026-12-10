@@ -1,4 +1,5 @@
 from django import forms
+from apps.core.validators import format_br_phone
 from .models import Order
 
 
@@ -39,6 +40,9 @@ class CheckoutForm(forms.ModelForm):
                 'class': 'w-full p-3.5 rounded-lg bg-white border border-hairline focus:border-ink text-sm outline-none transition',
             }),
         }
+
+    def clean_customer_phone(self):
+        return format_br_phone(self.cleaned_data['customer_phone'])
 
     def clean(self):
         cleaned_data = super().clean()
