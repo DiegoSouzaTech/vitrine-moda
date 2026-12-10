@@ -254,3 +254,47 @@ class VitrineModaFlowTests(TestCase):
         self.variant_m.refresh_from_db()
         self.assertEqual(order.status, 'EXPIRED')
         self.assertEqual(self.variant_m.stock_qty, 3)
+
+    def _edit_payload(self, m_stock, m_seen, price='110.00'):
+        return {
+            'category': self.category.id, 'name': self.product.name, 'description': 'x',
+            'price': price, 'is_active': 'on',
+            'variants-TOTAL_FORMS': '2', 'variants-INITIAL_FORMS': '2',
+            'variants-MIN_NUM_FORMS': '0', 'variants-MAX_NUM_FORMS': '1000',
+            'variants-0-id': self.variant_m.id, 'variants-0-color_name': 'Preto',
+            'variants-0-color_hex': '#111111', 'variants-0-size': 'M',
+            'variants-0-stock_qty': str(m_stock), 'variants-0-stock_seen': str(m_seen),
+            'variants-1-id': self.variant_g.id, 'variants-1-color_name': 'Preto',
+            'variants-1-color_hex': '#111111', 'variants-1-size': 'G',
+            'variants-1-stock_qty': '0', 'variants-1-stock_seen': '0',
+            'images-TOTAL_FORMS': '0', 'images-INITIAL_FORMS': '0',
+            'images-MIN_NUM_FORMS': '0', 'images-MAX_NUM_FORMS': '1000',
+        }
+
+    def test_product_edit_keeps_concurrent_sale_when_stock_untouched(self):
+        self.client.force_login(User.objects.create_user(username='lojista', password='123', is_staff=True))
+        url = reverse('dashboard:product_edit', args=[self.product.id])
+        ProductVariant.objects.filter(pk=self.variant_m.pk).update(stock_qty=1)
+        res = self.client.post(url, self._edit_payload(m_stock=3, m_seen=3))
+        self.assertRedirects(res, reverse('dashboard:product_list'))
+        self.variant_m.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(self.variant_m.stock_qty, 1)
+        self.assertEqual(self.product.price, Decimal('110.00'))
+
+    def test_product_edit_rejects_stock_change_over_stale_value(self):
+        self.client.force_login(User.objects.create_user(username='lojista', password='123', is_staff=True))
+        url = reverse('dashboard:product_edit', args=[self.product.id])
+        ProductVariant.objects.filter(pk=self.variant_m.pk).update(stock_qty=1)
+        res = self.client.post(url, self._edit_payload(m_stock=10, m_seen=3))
+        self.assertEqual(res.status_code, 200)
+        self.variant_m.refresh_from_db()
+        self.assertEqual(self.variant_m.stock_qty, 1)
+
+    def test_product_edit_applies_stock_change_when_fresh(self):
+        self.client.force_login(User.objects.create_user(username='lojista', password='123', is_staff=True))
+        url = reverse('dashboard:product_edit', args=[self.product.id])
+        res = self.client.post(url, self._edit_payload(m_stock=8, m_seen=3))
+        self.assertRedirects(res, reverse('dashboard:product_list'))
+        self.variant_m.refresh_from_db()
+        self.assertEqual(self.variant_m.stock_qty, 8)

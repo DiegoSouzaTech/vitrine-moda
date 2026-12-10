@@ -19,6 +19,7 @@ from .forms import (
     ProductForm,
     ProductImageFormSet,
     ProductVariantFormSet,
+    StockConflict,
     StoreSettingsForm,
 )
 
@@ -180,10 +181,14 @@ def product_edit(request, product_id):
         image_formset = ProductImageFormSet(request.POST, request.FILES, instance=product, prefix='images')
 
         if form.is_valid() and variant_formset.is_valid() and image_formset.is_valid():
-            with transaction.atomic():
-                form.save()
-                variant_formset.save()
-                image_formset.save()
+            try:
+                with transaction.atomic():
+                    form.save()
+                    variant_formset.save()
+                    image_formset.save()
+            except StockConflict:
+                messages.error(request, 'O estoque mudou durante a edição. Nada foi salvo; confira os saldos e tente de novo.')
+                return redirect('dashboard:product_edit', product_id=product.id)
             messages.success(request, f'Peça "{product.name}" atualizada!')
             return redirect('dashboard:product_list')
     else:

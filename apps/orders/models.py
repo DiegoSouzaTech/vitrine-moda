@@ -23,6 +23,7 @@ class Order(models.Model):
         ('PENDING', 'Pendente (Aguardando WhatsApp)'),
         ('CONFIRMED', 'Venda Confirmada'),
         ('CANCELED', 'Cancelado (Estoque Estornado)'),
+        ('EXPIRED', 'Expirado (Estoque Devolvido)'),
     ]
 
     code = models.CharField('Código do Pedido', max_length=20, unique=True, blank=True)
@@ -68,6 +69,11 @@ class Order(models.Model):
 
     def __str__(self):
         return f'{self.code} — {self.customer_name}'
+
+    @property
+    def customer_whatsapp_digits(self):
+        digits = ''.join(ch for ch in self.customer_phone if ch.isdigit())
+        return f'55{digits}' if len(digits) in (10, 11) else digits
 
     def save(self, *args, **kwargs):
         if not self.code:

@@ -1,4 +1,5 @@
 from django import forms
+from django.core.exceptions import ValidationError
 from django.forms import inlineformset_factory
 from apps.catalog.models import Category, Product, ProductImage, ProductVariant
 from apps.core.models import StoreSettings
@@ -6,6 +7,10 @@ from apps.core.models import StoreSettings
 INPUT_CLASS = 'w-full h-11 px-3.5 rounded-lg bg-white border border-hairline focus:border-ink text-sm outline-none transition'
 TEXTAREA_CLASS = 'w-full p-3.5 rounded-lg bg-white border border-hairline focus:border-ink text-sm outline-none transition'
 SMALL_INPUT_CLASS = 'w-full h-10 px-3 rounded-lg bg-white border border-hairline focus:border-ink text-xs outline-none transition'
+
+
+class StockConflict(Exception):
+    pass
 
 
 class ProductForm(forms.ModelForm):
@@ -32,6 +37,8 @@ class ProductForm(forms.ModelForm):
 
 
 class ProductVariantForm(forms.ModelForm):
+    stock_seen = forms.IntegerField(required=False, widget=forms.HiddenInput)
+
     class Meta:
         model = ProductVariant
         fields = ['color_name', 'color_hex', 'size', 'stock_qty']
@@ -42,8 +49,39 @@ class ProductVariantForm(forms.ModelForm):
             'stock_qty': forms.NumberInput(attrs={'min': '0', 'class': SMALL_INPUT_CLASS}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.initial['stock_seen'] = self.instance.stock_qty
+
     def clean_color_name(self):
         return self.cleaned_data['color_name'].strip().title()
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.instance.pk and cleaned.get('stock_qty') is not None:
+            seen = cleaned.get('stock_seen')
+            if seen is None:
+                raise ValidationError('Recarregue a página antes de salvar.')
+            if cleaned['stock_qty'] != seen and self.instance.stock_qty != seen:
+                raise ValidationError(
+                    'O estoque desta variação mudou enquanto você editava. Recarregue a página.'
+                )
+        return cleaned
+
+    def save(self, commit=True):
+        if not self.instance.pk:
+            return super().save(commit=commit)
+        obj = super().save(commit=False)
+        wanted = obj.stock_qty
+        seen = self.cleaned_data.get('stock_seen')
+        obj.save(update_fields=['color_name', 'color_hex', 'size'])
+        if wanted != seen:
+            changed = ProductVariant.objects.filter(pk=obj.pk, stock_qty=seen).update(stock_qty=wanted)
+            if not changed:
+                raise StockConflict()
+        obj.refresh_from_db(fields=['stock_qty'])
+        return obj
 
 
 class ProductImageForm(forms.ModelForm):
